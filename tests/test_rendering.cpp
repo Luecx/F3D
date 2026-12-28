@@ -134,6 +134,31 @@ void unlit_colors_reach_the_screen_unchanged() {
     CHECK(similar(scene.pixel(0.9f, 0.9f), {0, 0, 0}));
 }
 
+/// The light makes sure that a shadow map was drawn right before the image is cleared.
+void nothing_remains_of_the_previous_frame() {
+    TestScene scene;
+    scene.renderer.set_background(Vec3f {0.0f, 0.0f, 1.0f});
+    const auto light = scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, 6.0f}));
+    scene.ecs()[light].assign<SpotLight>();
+    scene.ecs()[light].get<SpotLight>()->casts_shadows = true;
+    auto&      opaque                                  = scene.add_model(scene.quad(unlit(Vec3f {1.0f, 0.0f, 0.0f})));
+    auto&      glass                                   = scene.add_model(scene.quad(pbr(Vec3f {1.0f, 0.0f, 0.0f}, 0.5f)));
+    const auto opaque_id                               = opaque.add(Vec3f {-3.0f, 0.0f, 0.0f});
+    const auto glass_id                                = glass.add(Vec3f {3.0f, 0.0f, 0.0f});
+    scene.render("first_frame");
+    const auto background = scene.pixel(0.0f, 0.9f);
+    CHECK(background[0] == 0 && background[2] > 100);
+
+    const auto [opaque_x, glass_x] = std::array<float, 2> {-0.3f, 0.3f};
+    CHECK(!similar(scene.pixel(opaque_x, 0.0f), background, 10));
+    CHECK(!similar(scene.pixel(glass_x, 0.0f), background, 10));
+    opaque.set_transform(opaque_id, Vec3f {0.0f, 100.0f, 0.0f});
+    glass.set_transform(glass_id, Vec3f {0.0f, 100.0f, 0.0f});
+    scene.render("second_frame");
+    CHECK(similar(scene.pixel(opaque_x, 0.0f), background));
+    CHECK(similar(scene.pixel(glass_x, 0.0f), background));
+}
+
 void draw_calls_match_the_design() {
     TestScene  scene;
     const auto model = scene.resources().get_model(std::string(F3D_TEST_ASSET_DIRECTORY) + "/slots.obj");
@@ -323,6 +348,7 @@ int main() {
         return check::SKIPPED;
     }
     unlit_colors_reach_the_screen_unchanged();
+    nothing_remains_of_the_previous_frame();
     draw_calls_match_the_design();
     instances_follow_changes();
     glass_does_not_depend_on_the_order();

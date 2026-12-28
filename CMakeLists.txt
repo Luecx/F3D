@@ -12,8 +12,25 @@ endif()
 option(F3D_BUILD_TESTS "Build the tests" ON)
 option(F3D_TESTS_USE_EGL "Create the OpenGL context of the tests with EGL" OFF)
 
-find_package(glfw3 REQUIRED)
 find_package(Threads REQUIRED)
+
+# GLFW: the installed version, otherwise it is downloaded and built with the project
+find_package(glfw3 3.3 QUIET)
+if(NOT glfw3_FOUND)
+    message(STATUS "GLFW is not installed, downloading it")
+    include(FetchContent)
+    if(POLICY CMP0135)
+        cmake_policy(SET CMP0135 NEW)
+    endif()
+    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(glfw
+        URL https://github.com/glfw/glfw/releases/download/3.4/glfw-3.4.zip
+        URL_HASH SHA256=b5ec004b2712fd08e8861dc271428f048775200a2df719ccf575143ba749a3e9)
+    FetchContent_MakeAvailable(glfw)
+endif()
 
 # Third-party code, kept apart so that its warnings do not mix with ours
 add_library(glad STATIC external/glad/src/glad.c)
@@ -31,8 +48,13 @@ target_compile_definitions(f3d_engine PUBLIC
     F3D_ASSET_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/assets"
     F3D_SHADER_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/src/shader")
 target_link_libraries(f3d_engine PUBLIC glad glfw Threads::Threads)
+if(WIN32)
+    target_compile_definitions(f3d_engine PUBLIC _USE_MATH_DEFINES NOMINMAX)    # M_PI and std::min
+endif()
+if(MINGW)
+    target_link_options(f3d_engine PUBLIC -static)    # the programs start without the DLLs of the compiler
+endif()
 if(MSVC)
-    target_compile_definitions(f3d_engine PUBLIC _USE_MATH_DEFINES NOMINMAX)
     target_compile_options(f3d_engine PRIVATE /W4)
 else()
     target_compile_options(f3d_engine PRIVATE -Wall -Wextra -Wpedantic)
