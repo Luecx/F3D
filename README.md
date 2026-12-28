@@ -9,7 +9,8 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 
 ## Build
 
-Requires CMake 3.16, GLFW 3.3 and a driver with OpenGL 4.6 and `GL_ARB_bindless_texture`. macOS is not supported.
+Requires CMake 3.16 and a driver with OpenGL 4.6 and `GL_ARB_bindless_texture`. macOS is not supported.
+GLFW is downloaded if it is not installed. Works with GCC on Linux and MinGW on Windows.
 
 ```sh
 cmake -S . -B build

@@ -23,6 +23,7 @@ class FBOData : public GLData {
 
     bool is_complete() const;
 
+    /// Both bind the framebuffer: Intel's Windows driver ignores glClearNamedFramebufferfv in some cases.
     void clear_color(int draw_buffer, float r, float g, float b, float a);
     void clear_depth();
 

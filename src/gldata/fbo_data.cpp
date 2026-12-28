@@ -47,12 +47,14 @@ bool FBOData::is_complete() const {
 
 void FBOData::clear_color(int draw_buffer, float r, float g, float b, float a) {
     const float color[] = {r, g, b, a};
-    glClearNamedFramebufferfv(id(), GL_COLOR, draw_buffer, color);
+    bind();
+    glClearBufferfv(GL_COLOR, draw_buffer, color);
 }
 
 void FBOData::clear_depth() {
     const float depth = 1.0f;
-    glClearNamedFramebufferfv(id(), GL_DEPTH, 0, &depth);
+    bind();
+    glClearBufferfv(GL_DEPTH, 0, &depth);
 }
 
 const TextureData* FBOData::attachment(GLenum attachment) const {

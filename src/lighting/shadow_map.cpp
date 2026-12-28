@@ -23,7 +23,6 @@ void ShadowMap::begin(int face) {
     if (type_ == TextureType::TEX_CUBE_MAP) {
         framebuffer_.select_cube_face(GL_DEPTH_ATTACHMENT, face);
     }
-    framebuffer_.bind();
     framebuffer_.clear_depth();
     GLState::set_viewport(resolution_, resolution_);
 }

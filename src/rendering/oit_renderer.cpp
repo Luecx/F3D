@@ -50,14 +50,12 @@ void OITRenderer::begin_opaque(const Vec3f& background) {
     GLState::set_depth_write(true);    // clearing respects the depth mask
     opaque_->clear_color(0, background[0], background[1], background[2], 1.0f);
     opaque_->clear_depth();
-    opaque_->bind();
     GLState::set_viewport(width_, height_);
 }
 
 void OITRenderer::begin_transparent() {
     transparent_->clear_color(0, 0.0f, 0.0f, 0.0f, 0.0f);
     transparent_->clear_color(1, 1.0f, 1.0f, 1.0f, 1.0f);    // everything behind is visible
-    transparent_->bind();
     GLState::set_viewport(width_, height_);
 }
 
