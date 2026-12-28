@@ -1,5 +1,5 @@
 /**
-* @file hash.h
+ * @file hash.h
  * @brief Utilities for generating stable runtime type hashes.
  */
 
@@ -17,7 +17,7 @@ namespace ecs {
  */
 template<typename T>
 inline Hash get_type_hash() {
-  return std::type_index(typeid(T));
+    return std::type_index(typeid(T));
 }
 
-} // namespace ecs
+}    // namespace ecs

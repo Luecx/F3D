@@ -1,0 +1,335 @@
+#include "camera/perspective_camera.h"
+#include "check.h"
+#include "components/instances.h"
+#include "components/model_component.h"
+#include "gldata/window_framebuffer.h"
+#include "lighting/directional_light.h"
+#include "lighting/point_light.h"
+#include "lighting/spot_light.h"
+#include "material/pbr_material.h"
+#include "material/unlit_material.h"
+#include "math/transformation.h"
+#include "rendering/master_renderer.h"
+#include "test_window.h"
+
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <type_traits>
+#include <vector>
+
+namespace {
+
+constexpr int WIDTH  = 640;
+constexpr int HEIGHT = 360;
+
+/// A scene of its own with a camera that looks along -z. Images are saved if F3D_TEST_IMAGE_DIRECTORY is set.
+class TestScene {
+    public:
+    TestScene() {
+        ready_ = renderer.initialize(test_window_settings(WIDTH, HEIGHT));
+        if (ready_) {
+            camera_ = spawn_with(Transformation(Vec3f {0.0f, 0.0f, 10.0f}));
+            ecs()[camera_].assign<PerspectiveCamera>();
+            renderer.set_active_camera(camera_);
+            renderer.set_background(Vec3f {0.0f, 0.0f, 0.0f});
+        }
+    }
+
+    bool ready() const {
+        return ready_;
+    }
+    ecs::ECS& ecs() {
+        return renderer.ecs();
+    }
+    ResourceManager& resources() {
+        return renderer.resources();
+    }
+    Transformation& camera() {
+        return *ecs()[camera_].get<Transformation>();
+    }
+
+    ecs::EntityID spawn_with(const Transformation& transform) {
+        const auto id = ecs().spawn(true);
+        ecs()[id].assign<Transformation>(transform);
+        return id;
+    }
+
+    Instances& add_model(const ResourceHandle<ModelData>& model, bool casts_shadows = true, bool double_sided = false) {
+        const auto id = ecs().spawn(true);
+        ecs()[id].assign<ModelComponent>(model, casts_shadows, double_sided);
+        ecs()[id].assign<Instances>();
+        return *ecs()[id].get<Instances>();
+    }
+
+    ResourceHandle<ModelData> quad(std::unique_ptr<Material> material) {
+        const std::string file = std::string(F3D_TEST_ASSET_DIRECTORY) + "/quad.obj";
+        return resources().get_model(file, {{"Surface", resources().add_material("test", std::move(material))}});
+    }
+
+    void render(const std::string& name) {
+        resources().finish_loading();
+        renderer.render_frame();
+        pixels_ = WindowFramebuffer::read_pixels(WIDTH, HEIGHT);
+        if (const char* directory = std::getenv("F3D_TEST_IMAGE_DIRECTORY")) {
+            std::ofstream image(std::filesystem::path(directory) / (name + ".ppm"), std::ios::binary);
+            image << "P6\n" << WIDTH << ' ' << HEIGHT << "\n255\n";
+            for (int y = HEIGHT - 1; y >= 0; --y) {
+                image.write(reinterpret_cast<const char*>(&pixels_[static_cast<std::size_t>(y * WIDTH * 3)]), WIDTH * 3);
+            }
+        }
+    }
+
+    /// Color of a pixel, x and y from -1 to 1 as in clip space.
+    std::array<int, 3> pixel(float x, float y) const {
+        const int  column = static_cast<int>((x * 0.5f + 0.5f) * (WIDTH - 1));
+        const int  row    = static_cast<int>((y * 0.5f + 0.5f) * (HEIGHT - 1));
+        const auto index  = static_cast<std::size_t>((row * WIDTH + column) * 3);
+        return {pixels_[index], pixels_[index + 1], pixels_[index + 2]};
+    }
+
+    int brightness(float x, float y) const {
+        const auto color = pixel(x, y);
+        return color[0] + color[1] + color[2];
+    }
+
+    MasterRenderer renderer;
+
+    private:
+    bool                      ready_ {false};
+    ecs::EntityID             camera_;
+    std::vector<std::uint8_t> pixels_;
+};
+
+std::unique_ptr<Material> unlit(const Vec3f& color) {
+    auto material = std::make_unique<UnlitMaterial>();
+    material->set_color(ColorComponent(color));
+    return material;
+}
+
+std::unique_ptr<PbrMaterial> pbr(const Vec3f& color, float transmission = 0.0f) {
+    auto material = std::make_unique<PbrMaterial>();
+    material->set_base_color(ColorComponent(color));
+    material->set_transmission(FloatComponent(transmission));
+    return material;
+}
+
+bool similar(const std::array<int, 3>& color, const std::array<int, 3>& expected, int tolerance = 2) {
+    for (std::size_t i = 0; i < 3; ++i) {
+        if (std::abs(color[i] - expected[i]) > tolerance) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void unlit_colors_reach_the_screen_unchanged() {
+    TestScene scene;
+    scene.add_model(scene.quad(unlit(Vec3f {1.0f, 0.2140f, 0.0f}))).add(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {3.0f, 3.0f, 1.0f});
+    scene.render("unlit");
+    CHECK(similar(scene.pixel(0.0f, 0.0f), {255, 127, 0}, 3));    // 0.214 linear is about 0.5 on the screen
+    CHECK(similar(scene.pixel(0.9f, 0.9f), {0, 0, 0}));
+}
+
+void draw_calls_match_the_design() {
+    TestScene  scene;
+    const auto model = scene.resources().get_model(std::string(F3D_TEST_ASSET_DIRECTORY) + "/slots.obj");
+    auto&      many  = scene.add_model(model);
+    for (int i = 0; i < 100; ++i) {
+        many.add(Vec3f {(i % 10) * 0.5f - 2.0f, (i / 10) * 0.5f - 2.0f, 0.0f});
+    }
+    scene.render("draw_calls");
+    // Opaque, unlit and glass. The number of instances and materials does not matter.
+    CHECK(scene.renderer.statistics().main_draw_calls == 3);
+    CHECK(scene.renderer.statistics().shadow_draw_calls == 0);
+
+    const auto light = scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, 5.0f}));
+    scene.ecs()[light].assign<PointLight>();
+    scene.ecs()[light].get<PointLight>()->casts_shadows = true;
+    scene.render("draw_calls_with_shadow");
+    CHECK(scene.renderer.statistics().shadow_draw_calls >= 1);
+    CHECK(scene.renderer.statistics().shadow_draw_calls <= 6);
+
+    // Behind the camera nothing is drawn, but shadows are independent of the camera
+    scene.camera().set_position(Vec3f {0.0f, 0.0f, -10.0f});
+    scene.render("culled");
+    CHECK(scene.renderer.statistics().main_draw_calls == 0);
+    CHECK(scene.renderer.statistics().shadow_draw_calls >= 1);
+
+    many.clear();
+    scene.render("empty");
+    CHECK(scene.renderer.statistics().shadow_draw_calls == 0);
+}
+
+void instances_follow_changes() {
+    TestScene  scene;
+    auto&      quads = scene.add_model(scene.quad(unlit(Vec3f {1.0f, 1.0f, 1.0f})));
+    const auto left  = quads.add(Vec3f {-4.0f, 0.0f, 0.0f});
+    const auto right = quads.add(Vec3f {4.0f, 0.0f, 0.0f});
+    const auto x     = 4.0f / (10.0f * std::tan(30.0f * 3.14159265f / 180.0f) * WIDTH / HEIGHT);
+    scene.render("instances");
+    CHECK(scene.brightness(-x, 0.0f) > 700);
+    CHECK(scene.brightness(x, 0.0f) > 700);
+    CHECK(scene.brightness(0.0f, 0.0f) == 0);
+
+    quads.set_visible(left, false);
+    quads.set_transform(right, Vec3f {0.0f, 0.0f, 0.0f});
+    scene.render("instances_changed");
+    CHECK(scene.brightness(-x, 0.0f) == 0);
+    CHECK(scene.brightness(x, 0.0f) == 0);
+    CHECK(scene.brightness(0.0f, 0.0f) > 700);
+}
+
+void glass_does_not_depend_on_the_order() {
+    std::array<int, 3> colors[2];
+    for (int order = 0; order < 2; ++order) {
+        TestScene  scene;
+        const auto light = scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, 10.0f}));
+        scene.ecs()[light].assign<DirectionalLight>();
+        scene.ecs()[light].get<DirectionalLight>()->casts_shadows = false;
+
+        const Vec3f big {3.0f, 3.0f, 1.0f};
+        const Vec3f no_rotation {0.0f, 0.0f, 0.0f};
+        scene.add_model(scene.quad(unlit(Vec3f {0.5f, 0.5f, 0.5f}))).add(Vec3f {0.0f, 0.0f, -2.0f}, no_rotation, big);
+        auto& first  = scene.add_model(scene.quad(pbr(Vec3f {1.0f, 0.0f, 0.0f}, 0.6f)));
+        auto& second = scene.add_model(scene.quad(pbr(Vec3f {0.0f, 0.0f, 1.0f}, 0.6f)));
+        first.add(Vec3f {0.0f, 0.0f, order == 0 ? 0.0f : 1.0f});
+        second.add(Vec3f {0.0f, 0.0f, order == 0 ? 1.0f : 0.0f});
+        scene.render("glass_" + std::to_string(order));
+        colors[order]     = scene.pixel(0.0f, 0.0f);
+
+        const auto behind = scene.pixel(0.18f, 0.0f);    // only the wall
+        CHECK(colors[order][1] < behind[1] - 20);        // red and blue glass absorb green
+        CHECK(colors[order][1] > 20);                    // but the wall is still visible
+    }
+    CHECK(similar(colors[0], colors[1]));
+}
+
+/// A white wall at z = 0 with a small quad in front of it.
+void add_wall_and_blocker(TestScene& scene) {
+    const Vec3f no_rotation {0.0f, 0.0f, 0.0f};
+    scene.add_model(scene.quad(pbr(Vec3f {0.8f, 0.8f, 0.8f}))).add(Vec3f {0.0f, 0.0f, 0.0f}, no_rotation, Vec3f {8.0f, 8.0f, 1.0f});
+    // Seen from the side, so that the shadow is not hidden behind the quad
+    scene.add_model(scene.quad(pbr(Vec3f {0.8f, 0.1f, 0.1f})), true, true).add(Vec3f {0.0f, 0.0f, 2.0f}, no_rotation, Vec3f {0.5f, 0.5f, 1.0f});
+    scene.camera().set_look_at(Vec3f {8.0f, 0.0f, 8.0f}, Vec3f {0.0f, 0.0f, 0.0f});
+}
+
+/// Mesa's zink driver (used for tests without a GPU) reads bindless cube maps incorrectly as soon as the shader also
+/// contains a bindless 2D texture, even if that is never read. So the final image can only be checked elsewhere.
+bool cube_maps_are_broken() {
+    const std::string renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+    return renderer.find("zink") != std::string::npos;
+}
+
+/// Checks the content of the shadow cube map: the middle of the face that looks at the quad.
+void check_cube_map(const PointLight& light) {
+    const int          size = light.shadow_map()->resolution();
+    std::vector<float> depth(static_cast<std::size_t>(size * size));
+    GLuint             texture = 0;
+    for (GLuint id = 1; id < 1000 && texture == 0; ++id) {
+        GLint target = 0;
+        if (glIsTexture(id)) {
+            glGetTextureParameteriv(id, GL_TEXTURE_TARGET, &target);
+        }
+        texture = target == GL_TEXTURE_CUBE_MAP ? id : 0;
+    }
+    constexpr int NEGATIVE_Z = 5;
+    glGetTextureSubImage(texture, 0, 0, 0, NEGATIVE_Z, size, size, 1, GL_DEPTH_COMPONENT, GL_FLOAT, static_cast<GLsizei>(depth.size() * sizeof(float)), depth.data());
+    // The light is at z = 6, the quad at z = 2 and the wall at z = 0
+    CHECK(check::near(depth[static_cast<std::size_t>(size / 2 * size + size / 2)], 4.0f / light.radius, 1e-3f));
+    CHECK(depth[static_cast<std::size_t>(size / 2 * size + size / 4)] > 6.0f / light.radius);
+}
+
+template<typename Light>
+void check_shadow(const std::string& name) {
+    TestScene scene;
+    add_wall_and_blocker(scene);
+    const auto id = scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, 6.0f}));
+    scene.ecs()[id].assign<Light>();
+    auto* light          = scene.ecs()[id].template get<Light>();
+    light->casts_shadows = true;
+    light->intensity     = 10.0f;
+    scene.render(name);
+    const int shadow = scene.brightness(0.0f, 0.0f);    // the middle of the wall
+    const int lit    = scene.brightness(0.0f, 0.4f);
+    std::cout << name << ": lit " << lit << ", shadow " << shadow << '\n';
+    CHECK(scene.renderer.statistics().shadow_draw_calls >= 2);
+    if constexpr (std::is_same_v<Light, PointLight>) {
+        check_cube_map(*light);
+        if (cube_maps_are_broken()) {
+            std::cout << "point light: only the shadow map was checked, not the image\n";
+            return;
+        }
+    }
+    CHECK(lit > 2 * shadow);
+
+    light->shadow_resolution = 512;    // replaces the shadow map
+    scene.render(name + "_512");
+    CHECK(scene.brightness(0.0f, 0.4f) > 2 * scene.brightness(0.0f, 0.0f));
+
+    light->casts_shadows = false;
+    scene.render(name + "_off");
+    CHECK(scene.brightness(0.0f, 0.0f) > lit / 2);
+    CHECK(scene.renderer.statistics().shadow_draw_calls == 0);
+}
+
+void textures_are_upright_and_srgb() {
+    TestScene      scene;
+    auto           material = std::make_unique<UnlitMaterial>();
+    ColorComponent color;
+    color.set_texture(scene.resources().get_texture(std::string(F3D_TEST_ASSET_DIRECTORY) + "/top_red_bottom_grey.ppm", ColorSpace::Srgb));
+    material->set_color(color);
+    scene.add_model(scene.quad(std::move(material))).add(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {4.0f, 4.0f, 1.0f});
+    scene.render("texture");
+    CHECK(similar(scene.pixel(0.0f, 0.4f), {200, 0, 0}, 3));
+    CHECK(similar(scene.pixel(0.0f, -0.4f), {128, 128, 128}, 3));
+}
+
+std::array<std::array<int, 3>, 3> render_stripes(const std::string& name, const std::array<std::string, 3>& textures) {
+    TestScene            scene;
+    ModelData::Overrides overrides;
+    const char*          slots[] = {"A", "B", "C"};
+    for (std::size_t i = 0; i < 3; ++i) {
+        auto           material = std::make_unique<UnlitMaterial>();
+        ColorComponent color;
+        color.set_texture(scene.resources().get_texture(std::string(F3D_ASSET_DIRECTORY) + "/textures/" + textures[i], ColorSpace::Srgb));
+        material->set_color(color);
+        overrides[slots[i]] = scene.resources().add_material(textures[i], std::move(material));
+    }
+    scene.add_model(scene.resources().get_model(std::string(F3D_TEST_ASSET_DIRECTORY) + "/stripes.obj", overrides)).add(Vec3f {0.0f, 0.0f, 0.0f});
+    scene.render(name);
+    CHECK(scene.renderer.statistics().main_draw_calls == 1);
+    return {scene.pixel(-0.4f, 0.0f), scene.pixel(0.0f, 0.0f), scene.pixel(0.4f, 0.0f)};
+}
+
+void many_textures_in_one_draw_call_stay_apart() {
+    const std::array<std::string, 3> files {"brick_albedo.png", "wood_albedo.png", "metal_albedo.png"};
+    const auto                       together = render_stripes("stripes", files);
+    for (std::size_t i = 0; i < 3; ++i) {
+        // The same stripe when the whole mesh uses a single texture
+        const auto alone = render_stripes("stripes_" + std::to_string(i), {files[i], files[i], files[i]});
+        CHECK(similar(together[i], alone[i], 1));
+        CHECK(!similar(together[i], together[(i + 1) % 3], 10));
+    }
+}
+
+}    // namespace
+
+int main() {
+    if (!TestScene().ready()) {
+        return check::SKIPPED;
+    }
+    unlit_colors_reach_the_screen_unchanged();
+    draw_calls_match_the_design();
+    instances_follow_changes();
+    glass_does_not_depend_on_the_order();
+    check_shadow<DirectionalLight>("shadow_directional");
+    check_shadow<SpotLight>("shadow_spot");
+    check_shadow<PointLight>("shadow_point");
+    textures_are_upright_and_srgb();
+    many_textures_in_one_draw_call_stay_apart();
+    return check::result();
+}

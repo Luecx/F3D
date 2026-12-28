@@ -1,90 +1,95 @@
 #include "texture_data.h"
-#include "../core/glerror.h"
 
-/**
- * @file texture_data.cpp
- * @brief Implementation of TextureData, a wrapper for 2D/cubemap textures with optional bindless support.
- */
+#include "gl_error.h"
 
-TextureData::TextureData(TextureType type) { spec.type = type; }
+#include <algorithm>
+#include <cassert>
+#include <utility>
 
-void TextureData::ensure_created() {
-    if (data_id == 0) {
-        glGenTextures(1, &data_id);
-        GL_ERROR_CHECK();
+namespace {
+
+GLuint create_texture(TextureType type) {
+    GLuint id = 0;
+    glCreateTextures(static_cast<GLenum>(type), 1, &id);
+    return id;
+}
+
+void delete_texture(GLuint id) {
+    glDeleteTextures(1, &id);
+}
+
+int mipmap_levels(const TextureSpecification& specification) {
+    if (!specification.generate_mipmaps) {
+        return 1;
     }
+    int levels = 1;
+    for (int size = std::max(specification.width, specification.height); size > 1; size /= 2) {
+        ++levels;
+    }
+    return levels;
+}
+
+}    // namespace
+
+TextureData::TextureData(const TextureSpecification& specification, const void* pixels)
+    : GLData(create_texture(specification.type), delete_texture)
+    , specification_(specification) {
+    assert(!pixels || specification.type == TextureType::TEX_2D);
+
+    glTextureStorage2D(id(), mipmap_levels(specification), specification.internal_format, specification.width, specification.height);
+    glTextureParameteri(id(), GL_TEXTURE_MIN_FILTER, specification.min_filter);
+    glTextureParameteri(id(), GL_TEXTURE_MAG_FILTER, specification.mag_filter);
+    glTextureParameteri(id(), GL_TEXTURE_WRAP_S, specification.wrap);
+    glTextureParameteri(id(), GL_TEXTURE_WRAP_T, specification.wrap);
+    glTextureParameteri(id(), GL_TEXTURE_WRAP_R, specification.wrap);
+
+    if (specification.data_format == GL_RED) {
+        // Greyscale images should read as grey, not as red.
+        const GLint swizzle[] = {GL_RED, GL_RED, GL_RED, GL_ONE};
+        glTextureParameteriv(id(), GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+    }
+
+    if (pixels) {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);    // rows of RGB images are not aligned to 4 bytes
+        glTextureSubImage2D(id(), 0, 0, 0, specification.width, specification.height, specification.data_format, specification.data_type, pixels);
+        if (specification.generate_mipmaps) {
+            glGenerateTextureMipmap(id());
+        }
+    }
+    GL_ERROR_CHECK();
 }
 
 TextureData::~TextureData() {
-    if (data_id != 0) {
-        glDeleteTextures(1, &data_id);
-        data_id = 0;
+    if (handle_ != 0) {
+        glMakeTextureHandleNonResidentARB(handle_);
     }
-    GL_ERROR_CHECK();
 }
 
-void TextureData::bind() {
-    ensure_created();
-    glBindTexture(static_cast<GLenum>(spec.type), data_id);
-    GL_ERROR_CHECK();
+TextureData::TextureData(TextureData&& other) noexcept
+    : GLData(std::move(other))
+    , specification_(other.specification_)
+    , handle_(std::exchange(other.handle_, 0)) {}
+
+TextureData& TextureData::operator=(TextureData&& other) noexcept {
+    GLData::operator=(std::move(other));
+    std::swap(specification_, other.specification_);
+    std::swap(handle_, other.handle_);
+    return *this;
 }
 
-void TextureData::unbind() {
-    glBindTexture(static_cast<GLenum>(spec.type), 0);
-    GL_ERROR_CHECK();
+void TextureData::bind() const {
+    glBindTexture(static_cast<GLenum>(specification_.type), id());
 }
 
-void TextureData::set_data(int w,
-                           int h,
-                           const TextureSpecification& specification,
-                           const void* const data[6]) {
-    spec   = specification;
-    width  = w;
-    height = h;
-
-    ensure_created();
-    bind();
-
-    GLenum target = static_cast<GLenum>(spec.type);
-
-    if (spec.type == TextureType::TEX_2D) {
-        glTexImage2D(target, 0, spec.internal_format, width, height, 0,
-                     spec.data_format, spec.data_type, data ? data[0] : nullptr);
-    } else if (spec.type == TextureType::TEX_CUBE_MAP) {
-        for (unsigned int i = 0; i < 6; ++i) {
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, spec.internal_format,
-                         width, height, 0, spec.data_format, spec.data_type,
-                         data ? data[i] : nullptr);
-        }
-    }
-
-    glTexParameteri(target, GL_TEXTURE_MIN_FILTER, spec.min_filter);
-    glTexParameteri(target, GL_TEXTURE_MAG_FILTER, spec.mag_filter);
-    glTexParameteri(target, GL_TEXTURE_WRAP_S, spec.wrap_s);
-    glTexParameteri(target, GL_TEXTURE_WRAP_T, spec.wrap_t);
-    glTexParameteri(target, GL_TEXTURE_WRAP_R, spec.wrap_r);
-
-    if (spec.generate_mipmaps) {
-        glGenerateMipmap(target);
-    }
-
-    unbind();
-    GL_ERROR_CHECK();
-
-#ifdef GL_ARB_bindless_texture
-    if (glGetTextureHandleARB) {
-        bindless_handle = glGetTextureHandleARB(data_id);
-        if (glMakeTextureHandleResidentARB) {
-            glMakeTextureHandleResidentARB(bindless_handle);
-        }
-    } else {
-        bindless_handle = static_cast<GLuint64>(data_id);
-    }
-#else
-    bindless_handle = static_cast<GLuint64>(data_id);
-#endif
+void TextureData::unbind() const {
+    glBindTexture(static_cast<GLenum>(specification_.type), 0);
 }
 
-GLuint64 TextureData::get_handle() const {
-    return bindless_handle ? bindless_handle : static_cast<GLuint64>(data_id);
+std::uint64_t TextureData::handle() const {
+    if (handle_ == 0 && valid()) {
+        handle_ = glGetTextureHandleARB(id());
+        glMakeTextureHandleResidentARB(handle_);
+        GL_ERROR_CHECK();
+    }
+    return handle_;
 }

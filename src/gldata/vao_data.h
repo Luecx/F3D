@@ -1,92 +1,30 @@
 #pragma once
-//
-// Vertex Array Object (VAO) wrapper.
-//
 
 #include "gl_data.h"
+#include "index_buffer_data.h"
 #include "vbo_data.h"
 
-#include <memory>
-#include <vector>
+#include <cstdint>
 
-/**
- * @brief RAII wrapper for an OpenGL Vertex Array Object (VAO).
- *
- * A VAO encapsulates:
- * - The enabled vertex attribute arrays.
- * - The vertex buffer bindings for each attribute index.
- * - The index buffer binding (GL_ELEMENT_ARRAY_BUFFER).
- *
- * This class provides:
- * - Creation/destruction of the VAO.
- * - Simple bind/unbind operations.
- * - A minimal association with VBOData objects for bookkeeping.
- */
+/** @brief Vertex array: describes where the shader attributes come from and issues the draw calls. */
 class VAOData : public GLData {
-  private:
-    /// Optional bookkeeping: VBOs associated with this VAO (not required for GL).
-    std::vector<VBOData::SPtr> vbos;
-
-  public:
-    using SPtr = std::shared_ptr<VAOData>;
-    using UPtr = std::unique_ptr<VAOData>;
-
-    /**
-     * @brief Construct and generate a new VAO.
-     */
+    public:
     VAOData();
 
-    /**
-     * @brief Destructor: deletes the VAO.
-     */
-    ~VAOData() override;
+    void bind() const override;
+    void unbind() const override;
 
-    /**
-     * @brief Bind this VAO with glBindVertexArray.
-     */
-    void bind() override;
+    /// Connects tightly packed floats to a `vec` attribute. The buffer must outlive the vertex array.
+    void set_float_attribute(GLuint attribute, int components, const VBOData& buffer);
 
-    /**
-     * @brief Unbind the VAO (binds 0).
-     */
-    void unbind() override;
+    /// Connects tightly packed 32 bit values to a `uint` attribute. The buffer must outlive the vertex array.
+    void set_uint_attribute(GLuint attribute, const VBOData& buffer);
 
-    /**
-     * @brief Register a VBO as "owned" or "used" by this VAO.
-     *
-     * This does not perform any GL calls; it is purely for higher-level
-     * bookkeeping if you want to keep track of which VBOs are associated
-     * with a given VAO.
-     *
-     * @param vbo Shared pointer to a VBOData.
-     */
-    void add_vbo(const VBOData::SPtr& vbo) { vbos.push_back(vbo); }
+    void set_indices(const IndexBufferData& buffer);
 
-    /**
-     * @brief Enable and describe a vertex attribute array in this VAO.
-     *
-     * This is a convenience function that:
-     * - Binds the VAO.
-     * - Binds the given VBO to GL_ARRAY_BUFFER.
-     * - Enables the attribute index.
-     * - Calls glVertexAttribPointer / glVertexAttribIPointer depending on @p integerAttribute.
-     *
-     * @param index            Attribute index (location in the shader).
-     * @param size             Number of components (1–4).
-     * @param type             OpenGL type (e.g., GL_FLOAT, GL_INT).
-     * @param normalized       Whether fixed-point data is normalized.
-     * @param stride           Byte stride between consecutive vertices.
-     * @param offset           Byte offset of the first component within the vertex.
-     * @param vbo              VBO containing the vertex data.
-     * @param integerAttribute If true, uses glVertexAttribIPointer, else glVertexAttribPointer.
-     */
-    void set_attribute(GLuint index,
-                       GLint size,
-                       GLenum type,
-                       GLboolean normalized,
-                       GLsizei stride,
-                       const void* offset,
-                       const VBOData::SPtr& vbo,
-                       bool integerAttribute = false);
+    /// Draws a range of the index buffer once per instance.
+    void draw_instanced(std::uint32_t first_index, std::uint32_t index_count, int instance_count) const;
+
+    /// Draws a triangle that covers the screen. Needs no attributes, the vertex shader creates the positions.
+    void draw_fullscreen_triangle() const;
 };
-

@@ -1,0 +1,69 @@
+#include "check.h"
+#include "ecs/ecs.h"
+#include "math/bounding_box.h"
+#include "math/compose_transform.h"
+#include "math/frustum.h"
+#include "math/transformation.h"
+
+namespace {
+
+bool near(const Vec3f& a, const Vec3f& b) {
+    return (a - b).length() < 1e-4f;
+}
+
+BoundingBox unit_box() {
+    BoundingBox box;
+    box.add(Vec3f {-0.5f, -0.5f, -0.5f});
+    box.add(Vec3f {0.5f, 0.5f, 0.5f});
+    return box;
+}
+
+void children_follow_their_parent() {
+    ecs::ECS   scene;
+    const auto parent = scene.spawn(true);
+    const auto child  = scene.spawn(true);
+    scene[parent].assign<Transformation>(Vec3f {1.0f, 0.0f, 0.0f}, Vec3f {0.0f, 90.0f, 0.0f});
+    scene[child].assign<Transformation>(Vec3f {0.0f, 0.0f, 2.0f});
+    scene[child].get<Transformation>()->set_parent(parent);
+    CHECK(near(scene[child].get<Transformation>()->global_position(), Vec3f {3.0f, 0.0f, 0.0f}));
+
+    scene[parent].get<Transformation>()->set_position(Vec3f {0.0f, 5.0f, 0.0f});
+    CHECK(near(scene[child].get<Transformation>()->global_position(), Vec3f {2.0f, 5.0f, 0.0f}));
+
+    scene.destroy_entity(parent);
+    CHECK(near(scene[child].get<Transformation>()->global_position(), Vec3f {0.0f, 0.0f, 2.0f}));
+}
+
+void look_at_points_the_negative_z_axis_at_the_target() {
+    const auto transform = Transformation::look_at(Vec3f {3.0f, 4.0f, 5.0f}, Vec3f {0.0f, 0.0f, 0.0f});
+    const auto expected  = Vec3f {-3.0f, -4.0f, -5.0f}.normalised();
+    CHECK(near(-transform.global_zaxis(), expected));
+}
+
+void boxes_are_transformed() {
+    const BoundingBox box = unit_box().transformed(compose_transform(Vec3f {10.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 90.0f}, Vec3f {4.0f, 1.0f, 1.0f}));
+    CHECK(near(box.min(), Vec3f {9.5f, -2.0f, -0.5f}));
+    CHECK(near(box.max(), Vec3f {10.5f, 2.0f, 0.5f}));
+    CHECK(BoundingBox().transformed(Mat4f::eye()).empty());
+}
+
+void frustum_skips_what_is_outside() {
+    const Frustum frustum(Mat4f().view_perspective(60.0f, 1.0f, 0.1f, 100.0f));    // looks along -z
+    const auto    at = [](float x, float y, float z) { return unit_box().transformed(compose_transform({x, y, z}, {0, 0, 0}, {1, 1, 1})); };
+    CHECK(frustum.intersects(at(0, 0, -10)));
+    CHECK(!frustum.intersects(at(0, 0, 10)));
+    CHECK(!frustum.intersects(at(0, 0, -110)));
+    CHECK(!frustum.intersects(at(20, 0, -10)));
+    CHECK(frustum.intersects(at(6, 0, -10)));    // only partly visible
+    CHECK(!frustum.intersects(BoundingBox()));
+}
+
+}    // namespace
+
+int main() {
+    children_follow_their_parent();
+    look_at_points_the_negative_z_axis_at_the_target();
+    boxes_are_transformed();
+    frustum_skips_what_is_outside();
+    return check::result();
+}

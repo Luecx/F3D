@@ -1,0 +1,4 @@
+newmtl Ground
+map_Kd ../textures/brick_albedo.png
+norm ../textures/brick_normal.png
+Pr 0.85

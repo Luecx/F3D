@@ -1,28 +1,22 @@
-/**
-* @file system.h
- * @brief Base class for ECS systems.
- */
-
 #pragma once
 
-#include <memory>
 #include "types.h"
+
+#include <memory>
 
 namespace ecs {
 
-struct ECS;
-
-/**
- * @brief Base class for all ECS logic systems.
- */
+/** @brief Base class for all logic that runs once per frame. */
 struct System {
-  using Ptr = std::shared_ptr<System>;
+    using Ptr = std::shared_ptr<System>;
 
-  friend struct ECS;
+    friend struct ECS;
 
-protected:
-  virtual void process(ECS* ecs, double delta) = 0;
-  virtual void destroyed() {}
+    virtual ~System() = default;
+
+    protected:
+    virtual void process(ECS* ecs, double delta) = 0;
+    virtual void destroyed() {}
 };
 
-} // namespace ecs
+}    // namespace ecs

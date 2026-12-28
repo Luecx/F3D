@@ -1,0 +1,22 @@
+newmtl Red
+Kd 1 0 0
+Ns 0
+
+newmtl Green
+Kd 0 1 0
+Pr 0.3
+Pm 1
+
+newmtl Glass
+Kd 0.5 0.7 1.0
+d 0.25
+
+newmtl Sign
+illum 0
+Kd 0.2 0.9 0.4
+
+newmtl Textured
+map_Kd -s 1 1 1 -o 0.5 0 0 ../../assets/textures/wood_albedo.png
+map_Pr ../../assets/textures/metal_albedo.png
+bump -bm 0.5 ../../assets/textures/wood_normal.png
+map_d ../../assets/textures/brick_albedo.png

@@ -1,14 +1,15 @@
-#ifndef LOGGING_H
-#define LOGGING_H
+#pragma once
 
-#include <memory>
 #include "logger.h"
 
+#include <string>
+
 namespace logging {
-extern std::shared_ptr<Logger> logger;
 
-void set_logger(const Logger& log);
+/** @brief Replaces the global logger. Call it before the engine starts, it is not synchronised. */
+void set_logger(const Logger& logger);
+
+/** @brief Logs through the global logger. By default warnings and errors go to stderr. */
 void log(int channel_id, int level, const std::string& message);
-} // namespace logging
 
-#endif // LOGGING_H
+}    // namespace logging

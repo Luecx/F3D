@@ -1,6 +1,7 @@
-
 *.bmp
 *.obj
-cmake-build-debug/
-cmake-build-release/
+!assets/meshes/*.obj
+!tests/assets/*.obj
+build/
+cmake-build-*/
 .idea/
