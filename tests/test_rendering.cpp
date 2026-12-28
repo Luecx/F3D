@@ -1,3 +1,4 @@
+#include "camera/camera_controller.h"
 #include "camera/perspective_camera.h"
 #include "check.h"
 #include "components/instances.h"
@@ -48,6 +49,12 @@ class TestScene {
     ResourceManager& resources() {
         return renderer.resources();
     }
+    void show_wireframe(bool enabled) {
+        if (!ecs()[camera_].get<CameraController>()) {
+            ecs()[camera_].assign<CameraController>();
+        }
+        ecs()[camera_].get<CameraController>()->wireframe = enabled;
+    }
     Transformation& camera() {
         return *ecs()[camera_].get<Transformation>();
     }
@@ -89,6 +96,17 @@ class TestScene {
         const int  row    = static_cast<int>((y * 0.5f + 0.5f) * (HEIGHT - 1));
         const auto index  = static_cast<std::size_t>((row * WIDTH + column) * 3);
         return {pixels_[index], pixels_[index + 1], pixels_[index + 2]};
+    }
+
+    /// Number of bright pixels in a part of the image. Pixels are counted from the upper left corner.
+    int bright_pixels(int left, int top, int width, int height) const {
+        int count = 0;
+        for (int y = top; y < top + height; ++y) {
+            for (int x = left; x < left + width; ++x) {
+                count += pixels_[static_cast<std::size_t>(((HEIGHT - 1 - y) * WIDTH + x) * 3)] > 128;
+            }
+        }
+        return count;
     }
 
     int brightness(float x, float y) const {
@@ -181,6 +199,12 @@ void draw_calls_match_the_design() {
     // Behind the camera nothing is drawn, but shadows are independent of the camera
     scene.camera().set_position(Vec3f {0.0f, 0.0f, -10.0f});
     scene.render("culled");
+    CHECK(scene.renderer.statistics().main_draw_calls == 0);
+    // Nothing that casts a shadow has changed, so the shadow map of the last frame is kept
+    CHECK(scene.renderer.statistics().shadow_draw_calls == 0);
+
+    many.add(Vec3f {0.0f, 0.0f, 1.0f});
+    scene.render("changed_behind_the_camera");
     CHECK(scene.renderer.statistics().main_draw_calls == 0);
     CHECK(scene.renderer.statistics().shadow_draw_calls >= 1);
 
@@ -341,6 +365,43 @@ void many_textures_in_one_draw_call_stay_apart() {
     }
 }
 
+void wireframe_draws_only_edges() {
+    TestScene scene;
+    scene.add_model(scene.quad(unlit(Vec3f {1.0f, 1.0f, 1.0f}))).add(Vec3f {0.0f, 0.0f, 7.0f});
+    scene.render("filled");
+    const int filled = scene.bright_pixels(0, 0, WIDTH, HEIGHT);
+    CHECK(filled > 10000);
+
+    scene.show_wireframe(true);
+    scene.renderer.draw_text({"X", Vec2f {4.0f, 4.0f}, 40.0f});
+    scene.render("wireframe");
+    const int edges = scene.bright_pixels(0, 0, WIDTH, HEIGHT);
+    CHECK(edges > 200);
+    CHECK(edges < filled / 5);
+    CHECK(scene.bright_pixels(4, 4, 20, 40) > 60);    // text stays filled
+
+    scene.show_wireframe(false);
+    scene.render("filled_again");
+    CHECK(scene.bright_pixels(0, 0, WIDTH, HEIGHT) == filled);
+}
+
+void text_appears_at_its_place_for_one_frame() {
+    TestScene scene;
+    // The second line starts below the first, the umlaut is a single character of two bytes.
+    scene.renderer.draw_text({"I \xC3\x84I\nI", Vec2f {100.0f, 50.0f}, 40.0f});
+    scene.render("text");
+    CHECK(scene.bright_pixels(100, 50, 20, 40) > 40);
+    CHECK(scene.bright_pixels(120, 50, 20, 40) == 0);
+    CHECK(scene.bright_pixels(140, 50, 20, 40) > 40);
+    CHECK(scene.bright_pixels(160, 50, 20, 40) > 40);
+    CHECK(scene.bright_pixels(180, 50, 20, 40) == 0);
+    CHECK(scene.bright_pixels(100, 90, 20, 40) == scene.bright_pixels(100, 50, 20, 40));
+    CHECK(scene.bright_pixels(0, 0, WIDTH, 50) == 0);
+
+    scene.render("text_gone");
+    CHECK(scene.bright_pixels(0, 0, WIDTH, HEIGHT) == 0);
+}
+
 }    // namespace
 
 int main() {
@@ -357,5 +418,7 @@ int main() {
     check_shadow<PointLight>("shadow_point");
     textures_are_upright_and_srgb();
     many_textures_in_one_draw_call_stay_apart();
+    wireframe_draws_only_edges();
+    text_appears_at_its_place_for_one_frame();
     return check::result();
 }

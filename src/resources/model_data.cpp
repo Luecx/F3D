@@ -33,9 +33,26 @@ int ModelData::draw(ShaderGroup group, int instance_count) const {
     return draw_calls;
 }
 
-void ModelData::draw_geometry(int instance_count) const {
-    const SlotRange& last = mesh_->ranges().back();
-    mesh_->draw(DrawRange {0, last.range.first_index + last.range.index_count}, instance_count);
+int ModelData::draw_solid_geometry(int instance_count) const {
+    int       draw_calls = 0;
+    DrawRange range;    // neighbouring groups are drawn together
+    for (const DrawGroup& entry : groups_) {
+        if (entry.group != ShaderGroup::Foliage) {
+            if (range.index_count == 0) {
+                range.first_index = entry.range.first_index;
+            }
+            range.index_count += entry.range.index_count;
+        } else if (range.index_count > 0) {
+            mesh_->draw(range, instance_count);
+            ++draw_calls;
+            range = DrawRange {};
+        }
+    }
+    if (range.index_count > 0) {
+        mesh_->draw(range, instance_count);
+        ++draw_calls;
+    }
+    return draw_calls;
 }
 
 bool ModelData::prepare_gpu() {

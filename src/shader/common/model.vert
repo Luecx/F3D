@@ -7,6 +7,7 @@ layout(location = 0) in vec3 in_position;
 layout(location = 1) in vec3 in_normal;
 layout(location = 2) in vec2 in_uv;
 layout(location = 3) in uint in_material_slot;
+layout(location = 4) in float in_occlusion;
 
 // Belongs to the model: which material each slot uses
 layout(std430, binding = 4) readonly buffer MaterialTable {
@@ -16,7 +17,9 @@ layout(std430, binding = 4) readonly buffer MaterialTable {
 out vec3 v_world_position;
 out vec3 v_normal;
 out vec2 v_uv;
+out float v_occlusion;
 flat out uint v_material;
+flat out vec4 v_custom;
 
 void main() {
     mat4 model          = instances[gl_InstanceID].transform;
@@ -25,6 +28,8 @@ void main() {
     v_world_position = world_position.xyz;
     v_normal         = transpose(inverse(mat3(model))) * in_normal;
     v_uv             = in_uv;
+    v_occlusion      = in_occlusion;
+    v_custom         = instances[gl_InstanceID].custom;
     v_material       = material_table[in_material_slot];
     gl_Position      = frame.view_projection * world_position;
 }

@@ -13,15 +13,3 @@ struct PbrMaterial {
 layout(std430, binding = 3) readonly buffer PbrMaterialBuffer {
     PbrMaterial pbr_materials[];
 };
-
-// The material at one point of the surface
-struct Surface {
-    vec3  position;
-    vec3  normal;
-    vec3  view; // towards the camera
-    vec3  base_color;
-    vec3  emission;
-    float metallic;
-    float roughness;
-    float transmission;
-};

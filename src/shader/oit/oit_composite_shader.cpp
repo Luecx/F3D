@@ -1,6 +1,9 @@
 #include "oit_composite_shader.h"
 
+#include "../frame_defines.h"
+
 bool OITCompositeShader::init(const std::filesystem::path& shader_directory) {
+    define_frame_limits(*this);
     vertex_file((shader_directory / "common/fullscreen.vert").string());
     fragment_file((shader_directory / "oit/oit_composite.frag").string());
     compile();

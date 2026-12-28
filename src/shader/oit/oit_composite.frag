@@ -1,6 +1,7 @@
 #version 460 core
 
 #include "../common/bindless.glsl"
+#include "../common/frame.glsl"
 #include "../common/tonemapping.glsl"
 
 layout(bindless_sampler) uniform sampler2D u_opaque;
@@ -20,5 +21,5 @@ void main() {
     vec3 color       = mix(transparent, opaque, revealage);
 
     const float GAMMA = 2.2;
-    out_color         = vec4(pow(tonemap(color), vec3(1.0 / GAMMA)), 1.0);
+    out_color         = vec4(pow(tonemap(color * frame.environment.exposure), vec3(1.0 / GAMMA)), 1.0);
 }

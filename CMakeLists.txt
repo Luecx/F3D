@@ -52,7 +52,21 @@ if(WIN32)
     target_compile_definitions(f3d_engine PUBLIC _USE_MATH_DEFINES NOMINMAX)    # M_PI and std::min
 endif()
 if(MINGW)
-    target_link_options(f3d_engine PUBLIC -static)    # the programs start without the DLLs of the compiler
+    # The programs start without the DLLs of the compiler. The MinGW of CLion cannot link winpthread
+    # statically, so its DLL is put next to the programs there.
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_LINK_OPTIONS -static)
+    check_cxx_source_compiles("#include <thread>\nint main() { std::thread([] {}).join(); }" F3D_CAN_LINK_STATICALLY)
+    unset(CMAKE_REQUIRED_LINK_OPTIONS)
+    if(F3D_CAN_LINK_STATICALLY)
+        target_link_options(f3d_engine PUBLIC -static)
+    else()
+        target_link_options(f3d_engine PUBLIC -static-libgcc -static-libstdc++)
+        get_filename_component(F3D_COMPILER_DIRECTORY ${CMAKE_CXX_COMPILER} DIRECTORY)
+        foreach(directory . tests examples/forest)
+            file(COPY ${F3D_COMPILER_DIRECTORY}/libwinpthread-1.dll DESTINATION ${CMAKE_BINARY_DIR}/${directory})
+        endforeach()
+    endif()
 endif()
 if(MSVC)
     target_compile_options(f3d_engine PRIVATE /W4)
@@ -63,6 +77,7 @@ endif()
 # Example
 add_executable(F3D src/main.cpp)
 target_link_libraries(F3D PRIVATE f3d_engine)
+add_subdirectory(examples/forest)
 
 if(F3D_BUILD_TESTS)
     enable_testing()

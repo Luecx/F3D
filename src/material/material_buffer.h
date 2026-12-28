@@ -36,12 +36,14 @@ class MaterialBuffer {
         free_indices_.push_back(index);
     }
 
-    /// Uploads pending changes.
-    void upload() {
-        if (dirty_) {
-            buffer_.set_data(materials_, GL_DYNAMIC_DRAW);
-            dirty_ = false;
+    /// Uploads pending changes. Returns false if there were none.
+    bool upload() {
+        if (!dirty_) {
+            return false;
         }
+        buffer_.set_data(materials_, GL_DYNAMIC_DRAW);
+        dirty_ = false;
+        return true;
     }
 
     void bind(GLuint binding_point) const {

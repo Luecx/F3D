@@ -7,7 +7,8 @@
 /** @brief Writes the distance to a light into its shadow map. */
 class ShadowShader : public ShaderProgram {
     public:
-    bool init(const std::filesystem::path& shader_directory);
+    /// @param cut_out Whether to draw foliage, whose shape is in the texture of its material.
+    bool init(const std::filesystem::path& shader_directory, bool cut_out = false);
 
     void load_view_projection(const Mat4f& view_projection) const;
 

@@ -13,6 +13,9 @@ struct MeshGeometry {
     std::vector<Vec2f>         uvs;
     std::vector<std::uint32_t> slots;    ///< Material slot of each vertex.
 
+    /// How much light from the surroundings reaches each vertex, 0 to 1. Empty means 1 everywhere.
+    std::vector<float> occlusion;
+
     /// Vertex indices of the triangles, one list per slot.
     std::vector<std::vector<std::uint32_t>> slot_indices;
 

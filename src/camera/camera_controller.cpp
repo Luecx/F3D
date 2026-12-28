@@ -6,8 +6,11 @@
 #include "camera_controller.h"
 
 CameraController::CameraController()
-    : move_speed(5.0f)
+    : wireframe(false)
+    , show_frame_rate(true)
+    , move_speed(5.0f)
     , look_sensitivity(0.15f)
+    , look_speed(90.0f)
     , log_interval(0.5f)
     , orbit_zoom_speed(5.0f)
     , orbit_distance(5.0f)
@@ -19,6 +22,8 @@ CameraController::CameraController()
     , last_mouse_y(0.0)
     , log_timer(0.0f)
     , mode_toggle_pressed(false)
+    , wireframe_key_pressed(false)
+    , frame_rate_key_pressed(false)
     , active_(true)
     , mode_(Mode::Fly) {}
 

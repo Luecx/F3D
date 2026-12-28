@@ -32,10 +32,12 @@ std::shared_ptr<T> ResourceManager::find_or_create(const std::string& key, Args&
 }
 
 ResourceHandle<ModelData> ResourceManager::get_model(const std::string& file, const ModelData::Overrides& overrides) {
-    const auto         mesh = get_mesh(file, ResourceState::Drive);
+    return get_model(get_mesh(file, ResourceState::Drive), overrides);
+}
 
+ResourceHandle<ModelData> ResourceManager::get_model(const ResourceHandle<MeshData>& mesh, const ModelData::Overrides& overrides) {
     std::ostringstream key;
-    key << "model:" << mesh->name();
+    key << "model:" << mesh.get();
     for (const auto& [slot, material] : overrides) {
         key << '|' << slot << '=' << material.get();
     }
@@ -67,6 +69,11 @@ ResourceHandle<MaterialData> ResourceManager::add_material(const std::string& na
     // Two materials with the same name are different materials, so the key gets a number.
     const std::string key = "added-material:" + std::to_string(added_materials_++);
     return ResourceHandle<MaterialData>(find_or_create<MaterialData>(key, *this, materials_, name, std::move(material)));
+}
+
+ResourceHandle<MeshData> ResourceManager::add_mesh(const std::string& name, MeshGeometry geometry) {
+    const std::string key = "added-mesh:" + std::to_string(added_meshes_++);
+    return ResourceHandle<MeshData>(find_or_create<MeshData>(key, *this, name, std::move(geometry)));
 }
 
 void ResourceManager::update(std::chrono::microseconds upload_budget) {

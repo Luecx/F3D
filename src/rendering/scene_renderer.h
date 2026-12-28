@@ -25,8 +25,11 @@ class SceneRenderer {
     /// Draws the parts of all models that belong to a shader group.
     void draw_group(const RenderScene& scene, const Frustum& frustum, ShaderGroup group);
 
-    /// Draws all shadow casters without materials.
-    void draw_shadow_casters(const RenderScene& scene, const Frustum& frustum);
+    /// Draws all shadow casters without materials, except for foliage.
+    void draw_solid_shadow_casters(const RenderScene& scene, const Frustum& frustum);
+
+    /// Draws the foliage of all shadow casters.
+    void draw_foliage_shadow_casters(const RenderScene& scene, const Frustum& frustum);
 
     private:
     static void prepare(const RenderItem& item);

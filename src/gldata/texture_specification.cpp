@@ -9,5 +9,6 @@ TextureSpecification TextureSpecification::render_target(TextureType type, int w
     specification.min_filter       = GL_LINEAR;
     specification.wrap             = GL_CLAMP_TO_EDGE;
     specification.generate_mipmaps = false;
+    specification.max_anisotropy   = 1.0f;
     return specification;
 }

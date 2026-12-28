@@ -41,6 +41,7 @@ class ResourceManager {
 
     /// A mesh with the materials from its MTL file. @p overrides replaces the materials of single slots.
     ResourceHandle<ModelData>    get_model(const std::string& file, const ModelData::Overrides& overrides = {});
+    ResourceHandle<ModelData>    get_model(const ResourceHandle<MeshData>& mesh, const ModelData::Overrides& overrides = {});
     ResourceHandle<MaterialData> get_material(const std::string& file, const std::string& name, ResourceState required = ResourceState::Gpu);
 
     /// The geometry of an OBJ file. Use ResourceState::Ram to read the triangles.
@@ -50,6 +51,9 @@ class ResourceManager {
 
     /// Turns a material created by the application into a resource.
     ResourceHandle<MaterialData> add_material(const std::string& name, std::unique_ptr<Material> material);
+
+    /// Turns geometry created by the application into a resource.
+    ResourceHandle<MeshData> add_mesh(const std::string& name, MeshGeometry geometry);
 
     /// Uploads finished resources until the time is used up. Called once per frame.
     void update(std::chrono::microseconds upload_budget = DEFAULT_UPLOAD_BUDGET);
@@ -83,6 +87,7 @@ class ResourceManager {
     MaterialManager&                                     materials_;
     std::filesystem::path                                asset_directory_;
     unsigned long                                        added_materials_ {0};
+    unsigned long                                        added_meshes_ {0};
 
     mutable std::mutex                                   mutex_;    ///< Guards resources_, held only for lookups.
     std::map<std::string, std::shared_ptr<ResourceData>> resources_;

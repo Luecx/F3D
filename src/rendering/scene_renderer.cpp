@@ -4,19 +4,27 @@
 
 void SceneRenderer::draw_group(const RenderScene& scene, const Frustum& frustum, ShaderGroup group) {
     for (const RenderItem& item : scene.items) {
-        if (item.model->has_group(group) && frustum.intersects(item.bounds)) {
+        if (item.in_range && item.model->has_group(group) && frustum.intersects(item.bounds)) {
             prepare(item);
             draw_calls_ += item.model->draw(group, item.instances->count());
         }
     }
 }
 
-void SceneRenderer::draw_shadow_casters(const RenderScene& scene, const Frustum& frustum) {
+void SceneRenderer::draw_solid_shadow_casters(const RenderScene& scene, const Frustum& frustum) {
     for (const RenderItem& item : scene.items) {
         if (item.casts_shadows && frustum.intersects(item.bounds)) {
             prepare(item);
-            item.model->draw_geometry(item.instances->count());
-            ++draw_calls_;
+            draw_calls_ += item.model->draw_solid_geometry(item.instances->count());
+        }
+    }
+}
+
+void SceneRenderer::draw_foliage_shadow_casters(const RenderScene& scene, const Frustum& frustum) {
+    for (const RenderItem& item : scene.items) {
+        if (item.casts_shadows && item.model->has_group(ShaderGroup::Foliage) && frustum.intersects(item.bounds)) {
+            prepare(item);
+            draw_calls_ += item.model->draw(ShaderGroup::Foliage, item.instances->count());
         }
     }
 }

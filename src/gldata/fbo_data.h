@@ -27,6 +27,9 @@ class FBOData : public GLData {
     void clear_color(int draw_buffer, float r, float g, float b, float a);
     void clear_depth();
 
+    /// Copies the first color image and the depth to a framebuffer with the same size and formats. Binds that one.
+    void copy_to(const FBOData& target, int width, int height) const;
+
     /// The texture at an attachment point or nullptr.
     const TextureData* attachment(GLenum attachment) const;
 

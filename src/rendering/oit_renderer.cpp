@@ -1,7 +1,6 @@
 #include "oit_renderer.h"
 
 #include "../gldata/gl_state.h"
-#include "../gldata/window_framebuffer.h"
 #include "../logging/logging.h"
 
 namespace {
@@ -59,9 +58,8 @@ void OITRenderer::begin_transparent() {
     GLState::set_viewport(width_, height_);
 }
 
-void OITRenderer::composite() {
-    WindowFramebuffer::bind();
-    GLState::set_viewport(width_, height_);
+void OITRenderer::composite(int target_width, int target_height) {
+    GLState::set_viewport(target_width, target_height);
     GLState::set_depth_test(false);
     GLState::set_face_culling(false);
 

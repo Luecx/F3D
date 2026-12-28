@@ -39,3 +39,21 @@ vec4 sample_texture(uvec2 handle, vec2 uv) {
     return texture(sampler2D(handle), uv);
 #endif
 }
+
+// For branches and loops, where the driver cannot compute the derivatives itself.
+vec4 sample_texture_grad(uvec2 handle, vec2 uv, vec2 dx, vec2 dy) {
+#if defined(GL_NV_gpu_shader5)
+    return textureGrad(sampler2D(handle), uv, dx, dy);
+#elif defined(GL_EXT_nonuniform_qualifier)
+    return textureGrad(sampler2D(nonuniformEXT(handle)), uv, dx, dy);
+#elif defined(GL_ARB_shader_ballot)
+    while (true) {
+        uvec2 current = readFirstInvocationARB(handle);
+        if (all(equal(current, handle))) {
+            return textureGrad(sampler2D(current), uv, dx, dy);
+        }
+    }
+#else
+    return textureGrad(sampler2D(handle), uv, dx, dy);
+#endif
+}

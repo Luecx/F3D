@@ -27,4 +27,7 @@ class VAOData : public GLData {
 
     /// Draws a triangle that covers the screen. Needs no attributes, the vertex shader creates the positions.
     void draw_fullscreen_triangle() const;
+
+    /// Draws rectangles without attributes. The vertex shader places the corners 0 to 3 of every instance.
+    void draw_quads(int count) const;
 };

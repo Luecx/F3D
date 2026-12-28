@@ -1,7 +1,10 @@
 #pragma once
 
+#include "gpu_foliage_material.h"
 #include "gpu_pbr_material.h"
+#include "gpu_terrain_material.h"
 #include "gpu_unlit_material.h"
+#include "gpu_water_material.h"
 #include "material.h"
 #include "material_buffer.h"
 
@@ -10,8 +13,12 @@
 /** @brief Owns the GPU copy of all materials, one buffer per material type. */
 class MaterialManager {
     public:
-    static constexpr GLuint UNLIT_BINDING = 2;
-    static constexpr GLuint PBR_BINDING   = 3;
+    // 4 is taken by ModelData::MATERIAL_TABLE_BINDING
+    static constexpr GLuint UNLIT_BINDING   = 2;
+    static constexpr GLuint PBR_BINDING     = 3;
+    static constexpr GLuint TERRAIN_BINDING = 5;
+    static constexpr GLuint FOLIAGE_BINDING = 6;
+    static constexpr GLuint WATER_BINDING   = 7;
 
     /// Index of the default material that every type has.
     static constexpr std::uint32_t DEFAULT_INDEX = 0;
@@ -26,7 +33,16 @@ class MaterialManager {
     /// Uploads pending changes and binds all buffers.
     void bind();
 
+    /// Increases whenever bind() has uploaded changes.
+    std::uint64_t revision() const {
+        return revision_;
+    }
+
     private:
-    MaterialBuffer<GpuPbrMaterial>   pbr_materials_;
-    MaterialBuffer<GpuUnlitMaterial> unlit_materials_;
+    MaterialBuffer<GpuPbrMaterial>     pbr_materials_;
+    MaterialBuffer<GpuUnlitMaterial>   unlit_materials_;
+    MaterialBuffer<GpuTerrainMaterial> terrain_materials_;
+    MaterialBuffer<GpuFoliageMaterial> foliage_materials_;
+    MaterialBuffer<GpuWaterMaterial>   water_materials_;
+    std::uint64_t                      revision_ {0};
 };

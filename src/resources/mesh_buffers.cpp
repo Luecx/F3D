@@ -5,12 +5,14 @@ MeshBuffers::MeshBuffers(const MeshGeometry& geometry, const std::vector<std::ui
     normals_.set_data(geometry.normals);
     uvs_.set_data(geometry.uvs);
     slots_.set_data(geometry.slots);
+    occlusion_.set_data(geometry.occlusion.empty() ? std::vector<float>(geometry.positions.size(), 1.0f) : geometry.occlusion);
     indices_.set_data(indices);
 
     vao_.set_float_attribute(POSITION_ATTRIBUTE, 3, positions_);
     vao_.set_float_attribute(NORMAL_ATTRIBUTE, 3, normals_);
     vao_.set_float_attribute(UV_ATTRIBUTE, 2, uvs_);
     vao_.set_uint_attribute(SLOT_ATTRIBUTE, slots_);
+    vao_.set_float_attribute(OCCLUSION_ATTRIBUTE, 1, occlusion_);
     vao_.set_indices(indices_);
 }
 

@@ -5,7 +5,7 @@
 #include "../core/config.h"
 #include "../logging/logging.h"
 
-RenderScene SceneCollector::collect(ecs::ECS& ecs) {
+RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& camera) {
     RenderScene scene;
     for (auto& entity : ecs.each<ModelComponent, Instances>()) {
         const auto& component = *entity.get<ModelComponent>();
@@ -20,7 +20,13 @@ RenderScene SceneCollector::collect(ecs::ECS& ecs) {
         RenderItem item;
         item.model         = component.model.get();
         item.instances     = instances.buffer();
+        item.instances_revision = instances.revision();
         item.bounds        = instances.world_bounds(component.model->bounds());
+        const float distance = item.bounds.distance(camera);
+        item.in_range        = distance >= component.min_distance && distance < component.max_distance;
+        if (!item.in_range && !component.casts_shadows) {
+            continue;
+        }
         item.casts_shadows = component.casts_shadows;
         item.double_sided  = component.double_sided;
         scene.items.push_back(item);

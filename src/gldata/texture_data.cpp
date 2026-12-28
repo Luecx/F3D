@@ -42,6 +42,9 @@ TextureData::TextureData(const TextureSpecification& specification, const void* 
     glTextureParameteri(id(), GL_TEXTURE_WRAP_S, specification.wrap);
     glTextureParameteri(id(), GL_TEXTURE_WRAP_T, specification.wrap);
     glTextureParameteri(id(), GL_TEXTURE_WRAP_R, specification.wrap);
+    if (specification.max_anisotropy > 1.0f) {
+        glTextureParameterf(id(), GL_TEXTURE_MAX_ANISOTROPY, specification.max_anisotropy);    // the driver limits it itself
+    }
 
     if (specification.data_format == GL_RED) {
         // Greyscale images should read as grey, not as red.

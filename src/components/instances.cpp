@@ -2,6 +2,8 @@
 
 #include "../math/compose_transform.h"
 
+#include <atomic>
+
 InstanceId Instances::add(const Vec3f& position, const Vec3f& rotation, const Vec3f& scale) {
     return add(compose_transform(position, rotation, scale));
 }
@@ -133,6 +135,8 @@ Instance* Instances::find_mutable(InstanceId id) {
 }
 
 void Instances::mark_changed() {
+    static std::atomic<std::uint64_t> last_revision {0};
+    revision_        = ++last_revision;
     buffer_outdated_ = true;
     bounds_outdated_ = true;
 }

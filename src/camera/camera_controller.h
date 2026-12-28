@@ -34,8 +34,12 @@ class CameraController : public ecs::ComponentOf<CameraController> {
         return mode_ == Mode::Orbit;
     }
 
+    bool   wireframe;          ///< Draws only the edges of the models. Key X.
+    bool   show_frame_rate;    ///< Shows the frames per second in the window. Key F.
+
     float  move_speed;
     float  look_sensitivity;
+    float  look_speed;    ///< Degrees per second while an arrow key is pressed.
     float  log_interval;
     float  orbit_zoom_speed;
 
@@ -49,6 +53,8 @@ class CameraController : public ecs::ComponentOf<CameraController> {
     double last_mouse_y;
     float  log_timer;
     bool   mode_toggle_pressed;
+    bool   wireframe_key_pressed;
+    bool   frame_rate_key_pressed;
 
     private:
     bool active_;

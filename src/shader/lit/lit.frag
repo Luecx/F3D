@@ -6,5 +6,5 @@
 layout(location = 0) out vec4 out_color;
 
 void main() {
-    out_color = vec4(evaluate_lit_color(evaluate_surface()), 1.0);
+    out_color = vec4(apply_fog(evaluate_lit_color(evaluate_surface()), v_world_position), 1.0);
 }

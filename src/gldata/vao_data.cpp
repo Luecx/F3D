@@ -57,3 +57,8 @@ void VAOData::draw_fullscreen_triangle() const {
     bind();
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
+
+void VAOData::draw_quads(int count) const {
+    bind();
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, count);
+}

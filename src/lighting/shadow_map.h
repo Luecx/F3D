@@ -3,6 +3,8 @@
 #include "../gldata/fbo_data.h"
 #include "../gldata/texture_type.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 
@@ -13,6 +15,16 @@ class ShadowMap {
 
     /// Creates, replaces or frees the shadow map of a light so that it matches the settings.
     static void update(std::unique_ptr<ShadowMap>& shadow_map, bool casts_shadows, TextureType type, int resolution);
+
+    /// What the renderer has drawn into a face, see set_content(). 0 is nothing.
+    std::uint64_t content(int face) const {
+        return content_[static_cast<std::size_t>(face)];
+    }
+
+    /// Remembers a number that describes the content, so that an unchanged scene is not drawn again.
+    void set_content(int face, std::uint64_t content) {
+        content_[static_cast<std::size_t>(face)] = content;
+    }
 
     /// Clears a face and directs the following draw calls to it.
     void begin(int face);
@@ -34,4 +46,5 @@ class ShadowMap {
     TextureType type_;
     int         resolution_;
     FBOData     framebuffer_;
+    std::array<std::uint64_t, 6> content_ {};
 };

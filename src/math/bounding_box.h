@@ -11,7 +11,10 @@ class BoundingBox {
     /// The box around this box after applying @p matrix.
     BoundingBox transformed(const Mat4f& matrix) const;
 
-    bool        empty() const {
+    /// Distance to the closest point of the box, 0 inside of it.
+    float distance(const Vec3f& point) const;
+
+    bool  empty() const {
         return empty_;
     }
     const Vec3f& min() const {

@@ -1,6 +1,9 @@
 #include "shadow_shader.h"
 
-bool ShadowShader::init(const std::filesystem::path& shader_directory) {
+bool ShadowShader::init(const std::filesystem::path& shader_directory, bool cut_out) {
+    if (cut_out) {
+        define("CUT_OUT", 1);
+    }
     vertex_file((shader_directory / "shadow/shadow_depth.vert").string());
     fragment_file((shader_directory / "shadow/shadow_depth.frag").string());
     compile();

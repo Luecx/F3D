@@ -16,6 +16,7 @@ class MeshBuffers {
     static constexpr GLuint NORMAL_ATTRIBUTE   = 1;
     static constexpr GLuint UV_ATTRIBUTE       = 2;
     static constexpr GLuint SLOT_ATTRIBUTE     = 3;
+    static constexpr GLuint OCCLUSION_ATTRIBUTE = 4;
 
     MeshBuffers(const MeshGeometry& geometry, const std::vector<std::uint32_t>& indices);
 
@@ -26,6 +27,7 @@ class MeshBuffers {
     VBOData         normals_;
     VBOData         uvs_;
     VBOData         slots_;
+    VBOData         occlusion_;
     IndexBufferData indices_;
     VAOData         vao_;
 };

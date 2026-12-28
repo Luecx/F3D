@@ -24,8 +24,13 @@ class OITRenderer {
     void begin_opaque(const Vec3f& background);
     void begin_transparent();
 
-    /// Draws the final image into the window.
-    void composite();
+    /// The image with all opaque parts and its depth. Valid until the next resize().
+    const FBOData& opaque() const {
+        return *opaque_;
+    }
+
+    /// Draws the final image into the framebuffer that is currently bound.
+    void composite(int target_width, int target_height);
 
     private:
     OITCompositeShader       shader_;

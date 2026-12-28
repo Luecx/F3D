@@ -41,6 +41,11 @@ class Instances : public ecs::ComponentOf<Instances> {
         return instances_.size();
     }
 
+    /// A number that no other content of any instances has. Changes with every change.
+    std::uint64_t revision() const {
+        return revision_;
+    }
+
     /// Uploads the visible instances if something changed. Called by the renderer.
     void sync();
 
@@ -69,6 +74,7 @@ class Instances : public ecs::ComponentOf<Instances> {
 
     std::unique_ptr<InstanceBuffer> buffer_;
     bool                            buffer_outdated_ {true};
+    std::uint64_t                   revision_ {0};
 
     BoundingBox                     model_bounds_;
     BoundingBox                     world_bounds_;

@@ -18,6 +18,9 @@ struct TextureSpecification {
 
     bool        generate_mipmaps = true;
 
+    /// Keeps textures sharp that are seen from a flat angle. 1 turns it off.
+    float       max_anisotropy   = 8.0f;
+
     /// Describes a render target or shadow map: no mipmaps, clamped to the edge.
     static TextureSpecification render_target(TextureType type, int width, int height, GLenum internal_format);
 };

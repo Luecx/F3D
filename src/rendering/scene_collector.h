@@ -6,7 +6,8 @@
 /** @brief Turns the entities into a RenderScene and brings their GPU data up to date. */
 class SceneCollector {
     public:
-    RenderScene collect(ecs::ECS& ecs);
+    /// @param camera Decides about models that are only visible from certain distances.
+    RenderScene collect(ecs::ECS& ecs, const Vec3f& camera);
 
     private:
     bool warned_about_lights_ {false};

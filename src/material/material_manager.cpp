@@ -1,18 +1,27 @@
 #include "material_manager.h"
 
+#include "foliage_material.h"
 #include "pbr_material.h"
+#include "terrain_material.h"
 #include "unlit_material.h"
+#include "water_material.h"
 
 MaterialManager::MaterialManager() {
     // They take DEFAULT_INDEX because the buffers are still empty.
     pbr_materials_.add(GpuPbrMaterial(PbrMaterial()));
     unlit_materials_.add(GpuUnlitMaterial(UnlitMaterial()));
+    terrain_materials_.add(GpuTerrainMaterial(TerrainMaterial()));
+    foliage_materials_.add(GpuFoliageMaterial(FoliageMaterial()));
+    water_materials_.add(GpuWaterMaterial(WaterMaterial()));
 }
 
 std::uint32_t MaterialManager::add(const Material& material) {
     switch (material.type()) {
         case MaterialType::Pbr: return pbr_materials_.add(GpuPbrMaterial(static_cast<const PbrMaterial&>(material)));
         case MaterialType::Unlit: return unlit_materials_.add(GpuUnlitMaterial(static_cast<const UnlitMaterial&>(material)));
+        case MaterialType::Terrain: return terrain_materials_.add(GpuTerrainMaterial(static_cast<const TerrainMaterial&>(material)));
+        case MaterialType::Foliage: return foliage_materials_.add(GpuFoliageMaterial(static_cast<const FoliageMaterial&>(material)));
+        case MaterialType::Water: return water_materials_.add(GpuWaterMaterial(static_cast<const WaterMaterial&>(material)));
     }
     return DEFAULT_INDEX;
 }
@@ -21,6 +30,9 @@ void MaterialManager::update(std::uint32_t index, const Material& material) {
     switch (material.type()) {
         case MaterialType::Pbr: pbr_materials_.set(index, GpuPbrMaterial(static_cast<const PbrMaterial&>(material))); break;
         case MaterialType::Unlit: unlit_materials_.set(index, GpuUnlitMaterial(static_cast<const UnlitMaterial&>(material))); break;
+        case MaterialType::Terrain: terrain_materials_.set(index, GpuTerrainMaterial(static_cast<const TerrainMaterial&>(material))); break;
+        case MaterialType::Foliage: foliage_materials_.set(index, GpuFoliageMaterial(static_cast<const FoliageMaterial&>(material))); break;
+        case MaterialType::Water: water_materials_.set(index, GpuWaterMaterial(static_cast<const WaterMaterial&>(material))); break;
     }
 }
 
@@ -28,12 +40,24 @@ void MaterialManager::remove(std::uint32_t index, MaterialType type) {
     switch (type) {
         case MaterialType::Pbr: pbr_materials_.remove(index); break;
         case MaterialType::Unlit: unlit_materials_.remove(index); break;
+        case MaterialType::Terrain: terrain_materials_.remove(index); break;
+        case MaterialType::Foliage: foliage_materials_.remove(index); break;
+        case MaterialType::Water: water_materials_.remove(index); break;
     }
 }
 
 void MaterialManager::bind() {
-    pbr_materials_.upload();
-    unlit_materials_.upload();
+    bool changed = false;
+    changed |= pbr_materials_.upload();
+    changed |= unlit_materials_.upload();
+    changed |= terrain_materials_.upload();
+    changed |= foliage_materials_.upload();
+    changed |= water_materials_.upload();
+    revision_ += changed ? 1 : 0;
+
     pbr_materials_.bind(PBR_BINDING);
     unlit_materials_.bind(UNLIT_BINDING);
+    terrain_materials_.bind(TERRAIN_BINDING);
+    foliage_materials_.bind(FOLIAGE_BINDING);
+    water_materials_.bind(WATER_BINDING);
 }

@@ -29,6 +29,20 @@ Vec3f           direction_from_angles(float pitch_deg, float yaw_deg) {
     Vec3f forward {std::sin(yaw) * cos_pitch, std::sin(pitch), -std::cos(yaw) * cos_pitch};
     return forward.normalised();
 }
+
+/// Switches a value once per key press. @p pressed remembers the key between two frames.
+void toggle(GLFWwindow* window, int key, bool& pressed, bool& value) {
+    const bool now = glfwGetKey(window, key) == GLFW_PRESS;
+    if (now && !pressed) {
+        value = !value;
+    }
+    pressed = now;
+}
+
+/// 1, -1 or 0 if none or both of the keys are pressed.
+float axis(GLFWwindow* window, int positive, int negative) {
+    return static_cast<float>(glfwGetKey(window, positive) == GLFW_PRESS) - static_cast<float>(glfwGetKey(window, negative) == GLFW_PRESS);
+}
 }    // namespace
 
 CameraControllerSystem::CameraControllerSystem(GLFWwindow* window)
@@ -52,6 +66,9 @@ void CameraControllerSystem::process(ecs::ECS* ecs, double delta) {
         if (!controller || !transform || !controller->active()) {
             continue;
         }
+
+        toggle(window_, GLFW_KEY_X, controller->wireframe_key_pressed, controller->wireframe);
+        toggle(window_, GLFW_KEY_F, controller->frame_rate_key_pressed, controller->show_frame_rate);
 
         bool toggle_key = glfwGetKey(window_, GLFW_KEY_TAB) == GLFW_PRESS;
         if (toggle_key && !controller->mode_toggle_pressed) {
@@ -87,6 +104,10 @@ void CameraControllerSystem::process(ecs::ECS* ecs, double delta) {
 
         Vec3f rotation = transform->local_rotation();
 
+        // Degrees to the right and down, from the arrow keys and the mouse
+        float turn_right = axis(window_, GLFW_KEY_RIGHT, GLFW_KEY_LEFT) * controller->look_speed * delta_seconds;
+        float turn_down  = axis(window_, GLFW_KEY_DOWN, GLFW_KEY_UP) * controller->look_speed * delta_seconds;
+
         if (glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS) {
             if (controller->first_mouse) {
                 controller->last_mouse_x = mouse_x;
@@ -99,20 +120,22 @@ void CameraControllerSystem::process(ecs::ECS* ecs, double delta) {
             controller->last_mouse_x = mouse_x;
             controller->last_mouse_y = mouse_y;
 
-            if (controller->mode() == CameraController::Mode::Orbit) {
-                controller->orbit_yaw -= static_cast<float>(offset_x) * controller->look_sensitivity;
-                controller->orbit_pitch -= static_cast<float>(offset_y) * controller->look_sensitivity;
-                controller->orbit_pitch = std::clamp(controller->orbit_pitch, -89.0f, 89.0f);
-            } else {
-                rotation[1] -= static_cast<float>(offset_x) * controller->look_sensitivity;
-                rotation[0] -= static_cast<float>(offset_y) * controller->look_sensitivity;
-                rotation[0] = std::clamp(rotation[0], -89.0f, 89.0f);
-                transform->set_rotation(rotation);
-            }
-
-            rotated = true;
+            turn_right += static_cast<float>(offset_x) * controller->look_sensitivity;
+            turn_down += static_cast<float>(offset_y) * controller->look_sensitivity;
         } else {
             controller->first_mouse = true;
+        }
+
+        if (turn_right != 0.0f || turn_down != 0.0f) {
+            if (controller->mode() == CameraController::Mode::Orbit) {
+                controller->orbit_yaw -= turn_right;
+                controller->orbit_pitch = std::clamp(controller->orbit_pitch - turn_down, -89.0f, 89.0f);
+            } else {
+                rotation[1] -= turn_right;
+                rotation[0] = std::clamp(rotation[0] - turn_down, -89.0f, 89.0f);
+                transform->set_rotation(rotation);
+            }
+            rotated = true;
         }
 
         Vec3f position = transform->local_position();

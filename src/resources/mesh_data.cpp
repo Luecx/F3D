@@ -8,10 +8,21 @@
 
 #include <algorithm>
 #include <numeric>
+#include <utility>
 
 MeshData::MeshData(ResourceManager& manager, const std::string& file)
     : ResourceData(file)
     , manager_(manager) {}
+
+MeshData::MeshData(ResourceManager& manager, const std::string& name, MeshGeometry geometry)
+    : ResourceData(name)
+    , manager_(manager)
+    , from_file_(false)
+    , geometry_(std::make_unique<MeshGeometry>(std::move(geometry))) {
+    for (const std::string& slot_name : geometry_->slot_names) {
+        loaded_slots_.push_back(MeshSlot {slot_name, {}});
+    }
+}
 
 void MeshData::load_to_ram() {
     auto                  geometry = std::make_unique<MeshGeometry>(ObjLoader().load(name()));
@@ -36,6 +47,9 @@ void MeshData::load_to_ram() {
 }
 
 void MeshData::unload_from_ram() {
+    if (!from_file_) {
+        return;
+    }
     geometry_.reset();
     loaded_slots_.clear();
 }

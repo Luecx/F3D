@@ -3,7 +3,7 @@
 #include "../gldata/gl_state.h"
 
 bool LitRenderer::init(const std::filesystem::path& shader_directory) {
-    return lit_shader_.init(shader_directory) && unlit_shader_.init(shader_directory);
+    return lit_shader_.init(shader_directory) && terrain_shader_.init(shader_directory) && foliage_shader_.init(shader_directory) && unlit_shader_.init(shader_directory);
 }
 
 void LitRenderer::render(const RenderScene& scene, const Frustum& frustum) {
@@ -13,6 +13,10 @@ void LitRenderer::render(const RenderScene& scene, const Frustum& frustum) {
 
     lit_shader_.start();
     draw_group(scene, frustum, ShaderGroup::OpaquePbr);
+    foliage_shader_.start();
+    draw_group(scene, frustum, ShaderGroup::Foliage);
+    terrain_shader_.start();    // expensive, so it comes after most of what covers it
+    draw_group(scene, frustum, ShaderGroup::Terrain);
     unlit_shader_.start();
     draw_group(scene, frustum, ShaderGroup::Unlit);
     unlit_shader_.stop();

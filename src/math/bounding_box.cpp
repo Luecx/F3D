@@ -45,6 +45,14 @@ BoundingBox BoundingBox::transformed(const Mat4f& matrix) const {
     return result;
 }
 
+float BoundingBox::distance(const Vec3f& point) const {
+    Vec3f outside;
+    for (int axis = 0; axis < 3; ++axis) {
+        outside[axis] = std::max({min_[axis] - point[axis], 0.0f, point[axis] - max_[axis]});
+    }
+    return outside.length();
+}
+
 bool BoundingBox::operator==(const BoundingBox& other) const {
     return empty_ == other.empty_ && min_ == other.min_ && max_ == other.max_;
 }

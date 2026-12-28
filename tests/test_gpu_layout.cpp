@@ -1,11 +1,19 @@
 #include "check.h"
 #include "core/window.h"
 #include "gldata/gpu_instance.h"
+#include "material/gpu_foliage_material.h"
 #include "material/gpu_pbr_material.h"
+#include "material/gpu_terrain_material.h"
 #include "material/gpu_unlit_material.h"
+#include "material/gpu_water_material.h"
 #include "rendering/gpu_frame.h"
+#include "rendering/gpu_glyph.h"
+#include "shader/foliage/foliage_shader.h"
 #include "shader/lit/lit_shader.h"
+#include "shader/terrain/terrain_shader.h"
+#include "shader/text/text_shader.h"
 #include "shader/unlit/unlit_shader.h"
+#include "shader/water/water_shader.h"
 #include "test_window.h"
 
 #include <cstddef>
@@ -57,8 +65,46 @@ void check_unlit_materials(const ShaderProgram& shader) {
     CHECK(query(shader, material + "color.color", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuUnlitMaterial));
 }
 
+void check_terrain_materials(const ShaderProgram& shader) {
+    const std::string material = "terrain_materials[0].";
+    CHECK(offset(shader, material + "litter.albedo") == offsetof(GpuTerrainMaterial, litter));
+    CHECK(offset(shader, material + "pebbles.normal") == offsetof(GpuTerrainMaterial, pebbles) + offsetof(GpuTextureLayer, normal));
+    CHECK(offset(shader, material + "texture_size") == offsetof(GpuTerrainMaterial, texture_size));
+    CHECK(offset(shader, material + "grass_amount") == offsetof(GpuTerrainMaterial, grass_amount));
+    CHECK(query(shader, material + "texture_size", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuTerrainMaterial));
+}
+
+void check_foliage_materials(const ShaderProgram& shader) {
+    const std::string material = "foliage_materials[0].";
+    CHECK(offset(shader, material + "translucency") == offsetof(GpuFoliageMaterial, translucency));
+    CHECK(offset(shader, material + "roughness") == offsetof(GpuFoliageMaterial, roughness));
+    CHECK(query(shader, material + "roughness", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuFoliageMaterial));
+}
+
+void check_water_materials(const ShaderProgram& shader) {
+    const std::string material = "water_materials[0].";
+    CHECK(offset(shader, material + "scatter_color") == offsetof(GpuWaterMaterial, scatter_color));
+    CHECK(offset(shader, material + "wave_length") == offsetof(GpuWaterMaterial, wave_length));
+    CHECK(offset(shader, material + "foam") == offsetof(GpuWaterMaterial, foam));
+    CHECK(query(shader, material + "foam", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuWaterMaterial));
+}
+
+void check_glyphs(const ShaderProgram& shader) {
+    CHECK(offset(shader, "glyphs[0].position") == offsetof(GpuGlyph, position));
+    CHECK(offset(shader, "glyphs[0].size") == offsetof(GpuGlyph, size));
+    CHECK(offset(shader, "glyphs[0].character") == offsetof(GpuGlyph, character));
+    CHECK(query(shader, "glyphs[0].color", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuGlyph));
+}
+
 void check_frame(const ShaderProgram& shader) {
     CHECK(offset(shader, "Frame.view_projection") == offsetof(GpuFrame, view_projection));
+    CHECK(offset(shader, "Frame.inverse_view_projection") == offsetof(GpuFrame, inverse_view_projection));
+    CHECK(offset(shader, "Frame.time") == offsetof(GpuFrame, time));
+    CHECK(offset(shader, "Frame.wireframe") == offsetof(GpuFrame, wireframe));
+    CHECK(offset(shader, "Frame.environment.horizon_color") == GLint(offsetof(GpuFrame, environment) + offsetof(GpuEnvironment, horizon_color)));
+    CHECK(offset(shader, "Frame.environment.fog_falloff") == GLint(offsetof(GpuFrame, environment) + offsetof(GpuEnvironment, fog_falloff)));
+    CHECK(offset(shader, "Frame.environment.exposure") == GLint(offsetof(GpuFrame, environment) + offsetof(GpuEnvironment, exposure)));
+    CHECK(offset(shader, "Frame.environment.light_shafts") == GLint(offsetof(GpuFrame, environment) + offsetof(GpuEnvironment, light_shafts)));
     CHECK(offset(shader, "Frame.camera_position") == offsetof(GpuFrame, camera_position));
     CHECK(offset(shader, "Frame.directional_light_count") == offsetof(GpuFrame, directional_light_count));
     CHECK(offset(shader, "Frame.point_light_count") == offsetof(GpuFrame, point_light_count));
@@ -98,13 +144,25 @@ int main() {
     if (!window) {
         return check::SKIPPED;
     }
-    LitShader   lit;
-    UnlitShader unlit;
+    LitShader     lit;
+    UnlitShader   unlit;
+    TerrainShader terrain;
+    FoliageShader foliage;
+    WaterShader   water;
+    TextShader    text;
     CHECK(lit.init(F3D_SHADER_DIRECTORY));
     CHECK(unlit.init(F3D_SHADER_DIRECTORY));
+    CHECK(terrain.init(F3D_SHADER_DIRECTORY));
+    CHECK(foliage.init(F3D_SHADER_DIRECTORY));
+    CHECK(water.init(F3D_SHADER_DIRECTORY));
+    CHECK(text.init(F3D_SHADER_DIRECTORY));
     check_instances(lit);
     check_pbr_materials(lit);
     check_unlit_materials(unlit);
+    check_terrain_materials(terrain);
+    check_foliage_materials(foliage);
+    check_water_materials(water);
+    check_glyphs(text);
     check_frame(lit);
 
     ShaderProgram broken;

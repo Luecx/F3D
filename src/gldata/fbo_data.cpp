@@ -57,6 +57,13 @@ void FBOData::clear_depth() {
     glClearBufferfv(GL_DEPTH, 0, &depth);
 }
 
+void FBOData::copy_to(const FBOData& target, int width, int height) const {
+    target.bind();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, id());
+    glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    target.bind();
+}
+
 const TextureData* FBOData::attachment(GLenum attachment) const {
     const auto it = attachments_.find(attachment);
     return it == attachments_.end() ? nullptr : it->second.get();

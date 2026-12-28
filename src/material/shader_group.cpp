@@ -9,5 +9,12 @@ ShaderGroup shader_group_of(const Material* material) {
     if (material->is_transparent()) {
         return ShaderGroup::Transparent;
     }
-    return material->type() == MaterialType::Unlit ? ShaderGroup::Unlit : ShaderGroup::OpaquePbr;
+    switch (material->type()) {
+        case MaterialType::Pbr: return ShaderGroup::OpaquePbr;
+        case MaterialType::Unlit: return ShaderGroup::Unlit;
+        case MaterialType::Terrain: return ShaderGroup::Terrain;
+        case MaterialType::Foliage: return ShaderGroup::Foliage;
+        case MaterialType::Water: return ShaderGroup::Water;
+    }
+    return ShaderGroup::OpaquePbr;
 }

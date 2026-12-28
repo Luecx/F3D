@@ -37,13 +37,31 @@ struct PointLight {
     float padding;
 };
 
+// Mirrors GpuEnvironment in rendering/gpu_environment.h
+struct Environment {
+    vec3  zenith_color;
+    float cloud_cover;
+    vec3  horizon_color;
+    float fog_density;
+    vec3  ambient_sky;
+    float fog_falloff;
+    vec3  ambient_ground;
+    float exposure;
+    uint  sky_visible;
+    float light_shafts;
+    vec2  padding;
+};
+
 layout(std430, row_major, binding = 1) readonly buffer Frame {
     mat4             view_projection;
+    mat4             inverse_view_projection;
     vec3             camera_position;
     int              directional_light_count;
     int              spot_light_count;
     int              point_light_count;
-    ivec2            padding;
+    float            time; // in seconds
+    uint             wireframe; // 1 if only the edges of the triangles are drawn
+    Environment      environment;
     DirectionalLight directional_lights[MAX_DIRECTIONAL_LIGHTS];
     SpotLight        spot_lights[MAX_SPOT_LIGHTS];
     PointLight       point_lights[MAX_POINT_LIGHTS];

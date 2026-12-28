@@ -1,6 +1,7 @@
 #version 460 core
 
 #include "../common/bindless.glsl"
+#include "../common/frame.glsl"
 #include "../common/material_components.glsl"
 #include "../common/tonemapping.glsl"
 
@@ -19,5 +20,5 @@ flat in uint v_material;
 layout(location = 0) out vec4 out_color;
 
 void main() {
-    out_color = vec4(inverse_tonemap(evaluate(unlit_materials[v_material].color, v_uv)), 1.0);
+    out_color = vec4(inverse_tonemap(evaluate(unlit_materials[v_material].color, v_uv)) / frame.environment.exposure, 1.0);
 }
