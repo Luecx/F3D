@@ -1,0 +1,5 @@
+# Paints that can replace the slot "Paint" of car.obj
+newmtl Blue
+Kd 0.02 0.10 0.65
+Pr 0.35
+Pm 0.0

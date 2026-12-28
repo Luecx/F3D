@@ -5,14 +5,14 @@
 
 #pragma once
 
-#include <unordered_map>
+#include "component_of.h"
+#include "ecs_base.h"
+#include "entity_id.h"
+#include "types.h"
+
 #include <memory>
 #include <ostream>
-
-#include "types.h"
-#include "ids.h"
-#include "component.h"
-#include "ecs_base.h"
+#include <unordered_map>
 
 namespace ecs {
 
@@ -23,42 +23,43 @@ struct ComponentEntityList;
  * @brief Runtime representation of an entity, holding its components.
  */
 struct Entity {
-private:
-    EntityID entity_id{};
-    std::unordered_map<Hash, ComponentPtr> components{};
-    ECSBase* ecs = nullptr;
-    bool m_active = false;
+    private:
+    EntityID                               entity_id {};
+    std::unordered_map<Hash, ComponentPtr> components {};
+    ECSBase*                               ecs      = nullptr;
+    bool                                   m_active = false;
 
     friend ECS;
     friend ComponentEntityList;
 
-public:
-    Entity(const Entity&) = delete;
+    public:
+    Entity(const Entity&)            = delete;
     Entity& operator=(const Entity&) = delete;
 
     Entity(ECSBase* p_ecs = nullptr)
-        : entity_id{INVALID_ID}, ecs(p_ecs) {}
+        : entity_id {INVALID_ID}
+        , ecs(p_ecs) {}
 
     Entity(Entity&& other) noexcept
         : entity_id(other.entity_id)
         , components(std::move(other.components))
         , ecs(other.ecs)
-        , m_active(other.m_active)
-    {
+        , m_active(other.m_active) {
         other.entity_id.id = INVALID_ID;
         other.ecs          = nullptr;
         other.m_active     = false;
     }
 
     Entity& operator=(Entity&& other) noexcept {
-        if (this == &other) return *this;
+        if (this == &other)
+            return *this;
 
         remove_all_components();
 
-        entity_id = other.entity_id;
-        components = std::move(other.components);
-        ecs = other.ecs;
-        m_active = other.m_active;
+        entity_id          = other.entity_id;
+        components         = std::move(other.components);
+        ecs                = other.ecs;
+        m_active           = other.m_active;
 
         other.entity_id.id = INVALID_ID;
         other.ecs          = nullptr;
@@ -86,7 +87,7 @@ public:
     template<typename T>
     T* get() {
         Hash hash = get_type_hash<T>();
-        auto it = components.find(hash);
+        auto it   = components.find(hash);
         if (it != components.end()) {
             return static_cast<T*>(it->second.get());
         }
@@ -95,11 +96,11 @@ public:
 
     template<typename T, typename... Args>
     ComponentID assign(Args&&... args) {
-        auto component = std::make_unique<T>(std::forward<Args>(args)...);
-        Hash hashing   = T::hash();
+        auto component          = std::make_unique<T>(std::forward<Args>(args)...);
+        Hash hashing            = T::hash();
 
-        component->ecs = reinterpret_cast<ECS*>(ecs);
-        component->component_id = ComponentID{entity_id, hashing};
+        component->ecs          = reinterpret_cast<ECS*>(ecs);
+        component->component_id = ComponentID {entity_id, hashing};
 
         if (has<T>()) {
             remove_component<T>();
@@ -110,7 +111,8 @@ public:
 
         // notify others
         for (auto& [hash, comp_ptr] : components) {
-            if (hash == hashing) continue;
+            if (hash == hashing)
+                continue;
             if (comp_ptr) {
                 comp_ptr->other_component_added(hashing);
                 components[hashing]->other_component_added(hash);
@@ -123,14 +125,15 @@ public:
             new_component->entity_activated();
         }
 
-        return new_component ? new_component->component_id : ComponentID{};
+        return new_component ? new_component->component_id : ComponentID {};
     }
 
     template<typename T>
     void remove_component() {
         Hash hash = get_type_hash<T>();
-        auto it = components.find(hash);
-        if (it == components.end()) return;
+        auto it   = components.find(hash);
+        if (it == components.end())
+            return;
 
         it->second->component_removed();
         ecs->component_removed(hash, id());
@@ -149,11 +152,17 @@ public:
 
     // ---- id / state ----
 
-    EntityID id() const { return entity_id; }
+    EntityID id() const {
+        return entity_id;
+    }
 
-    bool valid() const { return entity_id.id != INVALID_ID; }
+    bool valid() const {
+        return entity_id.id != INVALID_ID;
+    }
 
-    bool active() const { return m_active; }
+    bool active() const {
+        return m_active;
+    }
 
     void activate() {
         if (!m_active) {
@@ -185,19 +194,31 @@ public:
 
     // ---- comparisons / debug ----
 
-    bool operator==(const Entity& rhs) const { return entity_id.id == rhs.entity_id.id; }
-    bool operator!=(const Entity& rhs) const { return !(*this == rhs); }
-    bool operator<(const Entity& rhs)  const { return entity_id.id < rhs.entity_id.id; }
-    bool operator>(const Entity& rhs)  const { return rhs < *this; }
-    bool operator<=(const Entity& rhs) const { return !(rhs < *this); }
-    bool operator>=(const Entity& rhs) const { return !(*this < rhs); }
+    bool operator==(const Entity& rhs) const {
+        return entity_id.id == rhs.entity_id.id;
+    }
+    bool operator!=(const Entity& rhs) const {
+        return !(*this == rhs);
+    }
+    bool operator<(const Entity& rhs) const {
+        return entity_id.id < rhs.entity_id.id;
+    }
+    bool operator>(const Entity& rhs) const {
+        return rhs < *this;
+    }
+    bool operator<=(const Entity& rhs) const {
+        return !(rhs < *this);
+    }
+    bool operator>=(const Entity& rhs) const {
+        return !(*this < rhs);
+    }
 
     friend std::ostream& operator<<(std::ostream& os, const Entity& entity) {
         os << "Entity ID: " << entity.entity_id.id << '\n';
-        os << "\tValid: "  << (entity.valid()  ? "true" : "false") << '\n';
+        os << "\tValid: " << (entity.valid() ? "true" : "false") << '\n';
         os << "\tActive: " << (entity.active() ? "true" : "false") << '\n';
         return os;
     }
 };
 
-} // namespace ecs
+}    // namespace ecs

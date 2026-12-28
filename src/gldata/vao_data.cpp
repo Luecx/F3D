@@ -1,56 +1,59 @@
 #include "vao_data.h"
-#include "../core/glerror.h"
 
-/**
- * @file vao_data.cpp
- * @brief Implementation of VAOData, a wrapper for OpenGL vertex array objects.
- */
+#include "gl_error.h"
 
-VAOData::VAOData() {
-    glGenVertexArrays(1, &data_id);
-    GL_ERROR_CHECK();
+namespace {
+
+GLuint create_vertex_array() {
+    GLuint id = 0;
+    glCreateVertexArrays(1, &id);
+    return id;
 }
 
-VAOData::~VAOData() {
-    unbind();
-    if (data_id != 0) {
-        glDeleteVertexArrays(1, &data_id);
-        data_id = 0;
-        GL_ERROR_CHECK();
-    }
+void delete_vertex_array(GLuint id) {
+    glDeleteVertexArrays(1, &id);
 }
 
-void VAOData::bind() {
-    glBindVertexArray(data_id);
-    GL_ERROR_CHECK();
+}    // namespace
+
+VAOData::VAOData()
+    : GLData(create_vertex_array(), delete_vertex_array) {}
+
+void VAOData::bind() const {
+    glBindVertexArray(id());
 }
 
-void VAOData::unbind() {
+void VAOData::unbind() const {
     glBindVertexArray(0);
+}
+
+void VAOData::set_float_attribute(GLuint attribute, int components, const VBOData& buffer) {
+    glEnableVertexArrayAttrib(id(), attribute);
+    glVertexArrayAttribFormat(id(), attribute, components, GL_FLOAT, GL_FALSE, 0);
+    glVertexArrayAttribBinding(id(), attribute, attribute);
+    glVertexArrayVertexBuffer(id(), attribute, buffer.id(), 0, static_cast<GLsizei>(components * sizeof(float)));
     GL_ERROR_CHECK();
 }
 
-void VAOData::set_attribute(GLuint index,
-                            GLint size,
-                            GLenum type,
-                            GLboolean normalized,
-                            GLsizei stride,
-                            const void* offset,
-                            const VBOData::SPtr& vbo,
-                            bool integerAttribute) {
+void VAOData::set_uint_attribute(GLuint attribute, const VBOData& buffer) {
+    glEnableVertexArrayAttrib(id(), attribute);
+    glVertexArrayAttribIFormat(id(), attribute, 1, GL_UNSIGNED_INT, 0);
+    glVertexArrayAttribBinding(id(), attribute, attribute);
+    glVertexArrayVertexBuffer(id(), attribute, buffer.id(), 0, sizeof(std::uint32_t));
+    GL_ERROR_CHECK();
+}
+
+void VAOData::set_indices(const IndexBufferData& buffer) {
+    glVertexArrayElementBuffer(id(), buffer.id());
+}
+
+void VAOData::draw_instanced(std::uint32_t first_index, std::uint32_t index_count, int instance_count) const {
     bind();
-    vbo->bind();
+    const auto* offset = reinterpret_cast<const void*>(static_cast<std::uintptr_t>(first_index) * sizeof(std::uint32_t));
+    glDrawElementsInstanced(GL_TRIANGLES, static_cast<GLsizei>(index_count), GL_UNSIGNED_INT, offset, instance_count);
+}
 
-    glEnableVertexAttribArray(index);
-    GL_ERROR_CHECK();
-
-    if (integerAttribute) {
-        glVertexAttribIPointer(index, size, type, stride, offset);
-    } else {
-        glVertexAttribPointer(index, size, type, normalized, stride, offset);
-    }
-    GL_ERROR_CHECK();
-
-    // Leave VAO bound or not depending on your convention; here we unbind VBO only.
-    vbo->unbind();
+void VAOData::draw_fullscreen_triangle() const {
+    bind();
+    glDrawArrays(GL_TRIANGLES, 0, 3);
 }

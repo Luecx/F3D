@@ -1,14 +1,10 @@
-//
-// Created by Luecx on 24.06.2021.
-//
+#pragma once
 
-#ifndef ENGINE3D_SRC_CONFIG_H_
-#define ENGINE3D_SRC_CONFIG_H_
+/// Limits that C++ and GLSL share. ShaderProgram::define() passes them to the shaders.
+namespace config {
 
-#define MAX_DIRECTIONAL_LIGHTS (4)
-#define MAX_POINT_LIGHTS (8)
-#define MAX_SPOT_LIGHTS (4)
-#define MAX_SHADOWS (8)
-#define SHADOW_RESOLUTION (4096)
+constexpr int MAX_DIRECTIONAL_LIGHTS = 4;
+constexpr int MAX_SPOT_LIGHTS        = 4;
+constexpr int MAX_POINT_LIGHTS       = 8;
 
-#endif // ENGINE3D_SRC_CONFIG_H_
+}    // namespace config

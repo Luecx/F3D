@@ -1,0 +1,23 @@
+# Triangles of the slots alternate, one normal is missing, indices are partly negative
+mtllib missing.mtl slots.mtl
+v 0 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vn 0 0 1
+usemtl Red
+f 1/1/1 2/2/1 3/3/1 4/4/1
+usemtl Glass
+f -4/1/1 -3/2/1 -2/3/1
+usemtl Sign
+f 1//1 2//1 3//1
+usemtl Green
+f 1 2 3
+usemtl Red
+f 1/1/1 3/3/1 4/4/1
+usemtl Unknown
+f 1/1/1 2/2/1 4/4/1
