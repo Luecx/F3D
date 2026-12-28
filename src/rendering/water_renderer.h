@@ -15,6 +15,8 @@
  */
 class WaterRenderer : public SceneRenderer {
     public:
+    using SceneRenderer::SceneRenderer;
+
     bool init(const std::filesystem::path& shader_directory);
 
     /// @param target The image with all opaque parts and the sky.

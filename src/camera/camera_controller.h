@@ -35,7 +35,9 @@ class CameraController : public ecs::ComponentOf<CameraController> {
     }
 
     bool   wireframe;          ///< Draws only the edges of the models. Key X.
+    bool   ambient_occlusion;    ///< Turns the ambient occlusion of the environment off to compare. Key O.
     bool   show_frame_rate;    ///< Shows the frames per second in the window. Key F.
+    bool   show_profile;       ///< Measures and shows the cost of every pass. Key P.
 
     float  move_speed;
     float  look_sensitivity;
@@ -55,6 +57,8 @@ class CameraController : public ecs::ComponentOf<CameraController> {
     bool   mode_toggle_pressed;
     bool   wireframe_key_pressed;
     bool   frame_rate_key_pressed;
+    bool   ambient_occlusion_key_pressed;
+    bool   profile_key_pressed;
 
     private:
     bool active_;

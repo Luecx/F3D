@@ -28,7 +28,7 @@ int save_image(MasterRenderer& renderer, const std::string& file) {
         WindowFramebuffer::read_pixels(1, 1);    // waits for the GPU
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    std::cout << seconds * 1000.0 / FRAMES << " ms per frame, " << renderer.statistics().main_draw_calls << " + " << renderer.statistics().shadow_draw_calls << " draw calls\n";
+    std::cout << seconds * 1000.0 / FRAMES << " ms per frame, " << renderer.statistics().depth_draw_calls << " + " << renderer.statistics().main_draw_calls << " + " << renderer.statistics().shadow_draw_calls << " draw calls\n";
     return 0;
 }
 

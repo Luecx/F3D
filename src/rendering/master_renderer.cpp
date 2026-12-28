@@ -5,6 +5,8 @@
 #include "../gldata/gl_state.h"
 #include "../gldata/window_framebuffer.h"
 #include "../logging/logging.h"
+#include "profile_table.h"
+#include "profiler_scope.h"
 
 #include <algorithm>
 #include <cassert>
@@ -74,6 +76,12 @@ void MasterRenderer::render_frame() {
     }
 
     const auto  camera = CameraView::from_entity(ecs_, active_camera_, width, height);
+    const auto* controller = camera ? ecs_[active_camera_].get<CameraController>() : nullptr;
+    const bool  wireframe  = controller && controller->wireframe;
+    profiler_->set_enabled(controller && controller->show_profile);
+    profiler_->begin_frame();
+
+    profiler_->begin("Scene and buffers");
     RenderScene scene;
     if (camera) {
         scene = scene_collector_.collect(ecs_, camera->position);
@@ -82,54 +90,109 @@ void MasterRenderer::render_frame() {
         warned_about_camera_ = true;
     }
 
-    const auto*      controller = camera ? ecs_[active_camera_].get<CameraController>() : nullptr;
-    const bool       wireframe  = controller && controller->wireframe;
+    // The edges of a wireframe hide nothing.
+    const bool ambient_occlusion = camera && !wireframe && environment_.ambient_occlusion > 0.0f && (!controller || controller->ambient_occlusion)
+                                   && ambient_occlusion_renderer_->resize(image_width, image_height);
+
     const CameraView view = camera.value_or(CameraView {});
     const Frustum    frustum(view.view_projection);
-    frame_data_->upload(view, scene, environment_, static_cast<float>(time_), wireframe);
+    frame_data_->upload(view, scene, environment_, static_cast<float>(time_), wireframe, ambient_occlusion ? ambient_occlusion_renderer_->image().handle() : 0);
     frame_data_->bind();
     materials_->bind();
     scene.materials_revision = materials_->revision();
+    profiler_->end();
 
     shadow_renderer_->reset_draw_calls();
+    depth_renderer_->reset_draw_calls();
     lit_renderer_->reset_draw_calls();
     water_renderer_->reset_draw_calls();
     transparent_renderer_->reset_draw_calls();
 
-    shadow_renderer_->render(scene);
+    {
+        const ProfilerScope scope(*profiler_, "Shadows");
+        shadow_renderer_->render(scene);
+    }
     oit_renderer_->begin_opaque(background_);
+    if (ambient_occlusion) {
+        {
+            const ProfilerScope scope(*profiler_, "Depth and normals");
+            depth_renderer_->render(scene, frustum);
+        }
+        const ProfilerScope scope(*profiler_, "Ambient occlusion");
+        ambient_occlusion_renderer_->render(oit_renderer_->opaque());
+        oit_renderer_->restart_colors(background_);
+    }
     // Only models are drawn as wireframe. The passes that cover the whole image need filled triangles.
-    GLState::set_wireframe(wireframe);
-    lit_renderer_->render(scene, frustum);
-    GLState::set_wireframe(false);
+    {
+        const ProfilerScope scope(*profiler_, "Opaque");
+        GLState::set_wireframe(wireframe);
+        lit_renderer_->render(scene, frustum, ambient_occlusion);
+        GLState::set_wireframe(false);
+    }
     if (environment_.sky_visible && camera) {
+        const ProfilerScope scope(*profiler_, "Sky");
         sky_renderer_->render();
     }
-    GLState::set_wireframe(wireframe);
-    water_renderer_->render(scene, frustum, oit_renderer_->opaque());
-    GLState::set_wireframe(false);
+    {
+        const ProfilerScope scope(*profiler_, "Water");
+        GLState::set_wireframe(wireframe);
+        water_renderer_->render(scene, frustum, oit_renderer_->opaque());
+        GLState::set_wireframe(false);
+    }
     if (environment_.light_shafts > 0.0f && environment_.fog_density > 0.0f) {
+        const ProfilerScope scope(*profiler_, "Light shafts");
         light_shafts_renderer_->render(oit_renderer_->opaque());
     }
-    oit_renderer_->begin_transparent();
-    GLState::set_wireframe(wireframe);
-    transparent_renderer_->render(scene, frustum);
-    GLState::set_wireframe(false);
-    if (antialiasing_ && antialiasing_renderer_->begin(image_width, image_height)) {
-        oit_renderer_->composite(image_width, image_height);
-        antialiasing_renderer_->present(width, height);
-    } else {
-        WindowFramebuffer::bind();
-        oit_renderer_->composite(width, height);
+    {
+        const ProfilerScope scope(*profiler_, "Transparent");
+        oit_renderer_->begin_transparent();
+        GLState::set_wireframe(wireframe);
+        transparent_renderer_->render(scene, frustum);
+        GLState::set_wireframe(false);
     }
-    if (controller && controller->show_frame_rate) {
-        add_frame_rate();
+    draw_final_image(image_width, image_height, width, height);
+    {
+        const ProfilerScope scope(*profiler_, "Text");
+        if (controller && controller->show_frame_rate) {
+            add_frame_rate();
+        }
+        if (controller && controller->show_profile) {
+            add_profile();
+        }
+        text_renderer_->render(width, height);
     }
-    text_renderer_->render(width, height);
+    profiler_->end_frame();
 
     statistics_.shadow_draw_calls = shadow_renderer_->draw_calls();
+    statistics_.depth_draw_calls  = depth_renderer_->draw_calls();
     statistics_.main_draw_calls   = lit_renderer_->draw_calls() + water_renderer_->draw_calls() + transparent_renderer_->draw_calls();
     GL_ERROR_CHECK();
+}
+
+void MasterRenderer::draw_final_image(int image_width, int image_height, int width, int height) {
+    const bool smooth = antialiasing_ && antialiasing_renderer_->begin(image_width, image_height);
+    {
+        const ProfilerScope scope(*profiler_, "Tonemapping");
+        if (smooth) {
+            oit_renderer_->composite(image_width, image_height);
+        } else {
+            WindowFramebuffer::bind();
+            oit_renderer_->composite(width, height);
+        }
+    }
+    if (smooth) {
+        const ProfilerScope scope(*profiler_, "Antialiasing");
+        antialiasing_renderer_->present(width, height);
+    }
+}
+
+void MasterRenderer::add_profile() {
+    Text text;
+    text.content    = profiler_->entries().empty() ? " Measuring... " : profile_table(profiler_->entries());
+    text.position   = Vec2f {12.0f, 40.0f};
+    text.size       = 18.0f;
+    text.background = Vec4f {0.0f, 0.0f, 0.0f, 0.6f};
+    text_renderer_->add(text);
 }
 
 void MasterRenderer::add_frame_rate() {
@@ -147,16 +210,20 @@ void MasterRenderer::add_frame_rate() {
 }
 
 bool MasterRenderer::init_renderers(const std::filesystem::path& shader_directory) {
-    shadow_renderer_       = std::make_unique<ShadowRenderer>();
-    lit_renderer_          = std::make_unique<LitRenderer>();
-    sky_renderer_          = std::make_unique<SkyRenderer>();
-    water_renderer_        = std::make_unique<WaterRenderer>();
-    light_shafts_renderer_ = std::make_unique<LightShaftsRenderer>();
-    transparent_renderer_  = std::make_unique<TransparentRenderer>();
-    oit_renderer_          = std::make_unique<OITRenderer>();
-    antialiasing_renderer_ = std::make_unique<AntialiasingRenderer>();
-    text_renderer_         = std::make_unique<TextRenderer>();
-    return shadow_renderer_->init(shader_directory) && lit_renderer_->init(shader_directory) && sky_renderer_->init(shader_directory)
+    profiler_                   = std::make_unique<Profiler>();
+    shadow_renderer_            = std::make_unique<ShadowRenderer>(*profiler_);
+    depth_renderer_             = std::make_unique<DepthRenderer>(*profiler_);
+    ambient_occlusion_renderer_ = std::make_unique<AmbientOcclusionRenderer>(*profiler_);
+    lit_renderer_               = std::make_unique<LitRenderer>(*profiler_);
+    sky_renderer_               = std::make_unique<SkyRenderer>();
+    water_renderer_             = std::make_unique<WaterRenderer>(*profiler_);
+    light_shafts_renderer_      = std::make_unique<LightShaftsRenderer>(*profiler_);
+    transparent_renderer_       = std::make_unique<TransparentRenderer>(*profiler_);
+    oit_renderer_               = std::make_unique<OITRenderer>();
+    antialiasing_renderer_      = std::make_unique<AntialiasingRenderer>();
+    text_renderer_              = std::make_unique<TextRenderer>();
+    return shadow_renderer_->init(shader_directory) && depth_renderer_->init(shader_directory) && ambient_occlusion_renderer_->init(shader_directory)
+           && lit_renderer_->init(shader_directory) && sky_renderer_->init(shader_directory)
            && water_renderer_->init(shader_directory) && light_shafts_renderer_->init(shader_directory) && transparent_renderer_->init(shader_directory)
            && oit_renderer_->init(shader_directory) && antialiasing_renderer_->init(shader_directory)
            && text_renderer_->init(shader_directory, std::filesystem::path(F3D_ASSET_DIRECTORY) / "fonts/dejavu_sans_mono.png");

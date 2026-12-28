@@ -18,19 +18,25 @@ void LightShaftsRenderer::render(const FBOData& target) {
     GLState::set_face_culling(false);
     GLState::disable_blending();
 
-    image_->bind();
-    GLState::set_viewport(width_, height_);
-    shader_.start();
-    shader_.load_depth(*target.attachment(GL_DEPTH_ATTACHMENT));
-    fullscreen_vao_.draw_fullscreen_triangle();
+    {
+        const ProfilerScope scope(profiler_, "Compute");
+        image_->bind();
+        GLState::set_viewport(width_, height_);
+        shader_.start();
+        shader_.load_depth(*target.attachment(GL_DEPTH_ATTACHMENT));
+        fullscreen_vao_.draw_fullscreen_triangle();
+    }
 
-    target.bind();
-    GLState::set_viewport(size.width, size.height);
-    GLState::enable_additive_blending();
-    apply_shader_.start();
-    apply_shader_.load_light_shafts(*image_->attachment(GL_COLOR_ATTACHMENT0));
-    fullscreen_vao_.draw_fullscreen_triangle();
-    apply_shader_.stop();
+    {
+        const ProfilerScope scope(profiler_, "Apply");
+        target.bind();
+        GLState::set_viewport(size.width, size.height);
+        GLState::enable_additive_blending();
+        apply_shader_.start();
+        apply_shader_.load_light_shafts(*image_->attachment(GL_COLOR_ATTACHMENT0));
+        fullscreen_vao_.draw_fullscreen_triangle();
+        apply_shader_.stop();
+    }
     GLState::disable_blending();
 }
 

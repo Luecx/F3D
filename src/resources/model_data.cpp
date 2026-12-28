@@ -21,20 +21,19 @@ bool ModelData::has_group(ShaderGroup group) const {
     return std::any_of(groups_.begin(), groups_.end(), [group](const DrawGroup& entry) { return entry.group == group; });
 }
 
-int ModelData::draw(ShaderGroup group, int instance_count) const {
+DrawCount ModelData::draw(ShaderGroup group, int instance_count) const {
     material_table_->bind(MATERIAL_TABLE_BINDING);
-    int draw_calls = 0;
+    DrawCount count;
     for (const DrawGroup& entry : groups_) {
         if (entry.group == group) {
-            mesh_->draw(entry.range, instance_count);
-            ++draw_calls;
+            count += mesh_->draw(entry.range, instance_count);
         }
     }
-    return draw_calls;
+    return count;
 }
 
-int ModelData::draw_solid_geometry(int instance_count) const {
-    int       draw_calls = 0;
+DrawCount ModelData::draw_solid_geometry(int instance_count) const {
+    DrawCount count;
     DrawRange range;    // neighbouring groups are drawn together
     for (const DrawGroup& entry : groups_) {
         if (entry.group != ShaderGroup::Foliage) {
@@ -43,16 +42,14 @@ int ModelData::draw_solid_geometry(int instance_count) const {
             }
             range.index_count += entry.range.index_count;
         } else if (range.index_count > 0) {
-            mesh_->draw(range, instance_count);
-            ++draw_calls;
+            count += mesh_->draw(range, instance_count);
             range = DrawRange {};
         }
     }
     if (range.index_count > 0) {
-        mesh_->draw(range, instance_count);
-        ++draw_calls;
+        count += mesh_->draw(range, instance_count);
     }
-    return draw_calls;
+    return count;
 }
 
 bool ModelData::prepare_gpu() {

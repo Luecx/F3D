@@ -11,8 +11,12 @@
 /** @brief Draws all opaque parts except for water. */
 class LitRenderer : public SceneRenderer {
     public:
+    using SceneRenderer::SceneRenderer;
+
     bool init(const std::filesystem::path& shader_directory);
-    void render(const RenderScene& scene, const Frustum& frustum);
+
+    /// @param depth_exists Whether the depth of all parts has been drawn already.
+    void render(const RenderScene& scene, const Frustum& frustum, bool depth_exists);
 
     private:
     LitShader     lit_shader_;

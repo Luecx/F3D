@@ -102,6 +102,11 @@ vec3 receive_light(Surface surface, vec3 l, vec3 radiance, bool translucent) {
     return translucent ? color + transmit_light(surface, l, radiance) : color;
 }
 
+// How much light from the surroundings reaches this pixel. Only for opaque surfaces, the image knows no others.
+float ambient_occlusion() {
+    return has_texture(frame.ambient_occlusion) ? texelFetch(sampler2D(frame.ambient_occlusion), ivec2(gl_FragCoord.xy), 0).r : 1.0;
+}
+
 // Light from the sky and the ground. Smooth surfaces mirror it.
 vec3 ambient_light(Surface surface) {
     vec3 around = mix(frame.environment.ambient_ground, frame.environment.ambient_sky, surface.normal.y * 0.5 + 0.5);

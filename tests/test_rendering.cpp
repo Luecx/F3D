@@ -13,7 +13,9 @@
 #include "rendering/master_renderer.h"
 #include "test_window.h"
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -49,11 +51,11 @@ class TestScene {
     ResourceManager& resources() {
         return renderer.resources();
     }
-    void show_wireframe(bool enabled) {
+    CameraController& controller() {
         if (!ecs()[camera_].get<CameraController>()) {
             ecs()[camera_].assign<CameraController>();
         }
-        ecs()[camera_].get<CameraController>()->wireframe = enabled;
+        return *ecs()[camera_].get<CameraController>();
     }
     Transformation& camera() {
         return *ecs()[camera_].get<Transformation>();
@@ -372,7 +374,7 @@ void wireframe_draws_only_edges() {
     const int filled = scene.bright_pixels(0, 0, WIDTH, HEIGHT);
     CHECK(filled > 10000);
 
-    scene.show_wireframe(true);
+    scene.controller().wireframe = true;
     scene.renderer.draw_text({"X", Vec2f {4.0f, 4.0f}, 40.0f});
     scene.render("wireframe");
     const int edges = scene.bright_pixels(0, 0, WIDTH, HEIGHT);
@@ -380,9 +382,45 @@ void wireframe_draws_only_edges() {
     CHECK(edges < filled / 5);
     CHECK(scene.bright_pixels(4, 4, 20, 40) > 60);    // text stays filled
 
-    scene.show_wireframe(false);
+    scene.controller().wireframe = false;
     scene.render("filled_again");
     CHECK(scene.bright_pixels(0, 0, WIDTH, HEIGHT) == filled);
+}
+
+/// A small quad close to a white wall. Light comes from everywhere or only from the camera.
+int wall_next_to_quad(const std::string& name, bool with_quad, bool sunlight, float ambient_occlusion) {
+    TestScene   scene;
+    Environment environment;
+    const float ambient                  = sunlight ? 0.0f : 0.5f;
+    environment.ambient_sky              = Vec3f {ambient, ambient, ambient};
+    environment.ambient_ground           = Vec3f {ambient, ambient, ambient};
+    environment.ambient_occlusion        = ambient_occlusion;
+    environment.ambient_occlusion_radius = 2.0f;
+    scene.renderer.set_environment(environment);
+
+    const Vec3f no_rotation {0.0f, 0.0f, 0.0f};
+    scene.add_model(scene.quad(pbr(Vec3f {0.8f, 0.8f, 0.8f}))).add(Vec3f {0.0f, 0.0f, 0.0f}, no_rotation, Vec3f {12.0f, 12.0f, 1.0f});
+    if (with_quad) {
+        scene.add_model(scene.quad(pbr(Vec3f {0.8f, 0.1f, 0.1f}))).add(Vec3f {0.0f, 0.0f, 0.8f});
+    }
+    if (sunlight) {
+        const auto light = scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, 10.0f}));
+        scene.ecs()[light].assign<DirectionalLight>();
+        scene.ecs()[light].get<DirectionalLight>()->casts_shadows = false;
+    }
+    scene.render(name);
+    CHECK(scene.renderer.statistics().depth_draw_calls == (ambient_occlusion > 0.0f ? (with_quad ? 2 : 1) : 0));
+    return scene.brightness(0.13f, 0.0f);
+}
+
+void ambient_occlusion_darkens_only_ambient_light() {
+    const int without = wall_next_to_quad("occlusion_off", true, false, 0.0f);
+    const int with    = wall_next_to_quad("occlusion_on", true, false, 1.0f);
+    CHECK(with < without - 30);
+    CHECK(with > without / 3);
+    // A flat wall does not darken itself
+    CHECK(std::abs(wall_next_to_quad("occlusion_flat", false, false, 1.0f) - without) <= 6);
+    CHECK(wall_next_to_quad("occlusion_sunlight", true, true, 1.0f) == wall_next_to_quad("occlusion_sunlight_off", true, true, 0.0f));
 }
 
 void text_appears_at_its_place_for_one_frame() {
@@ -400,6 +438,45 @@ void text_appears_at_its_place_for_one_frame() {
 
     scene.render("text_gone");
     CHECK(scene.bright_pixels(0, 0, WIDTH, HEIGHT) == 0);
+}
+
+void profile_lists_passes_and_shaders() {
+    TestScene scene;
+    auto&     quads = scene.add_model(scene.quad(pbr(Vec3f {1.0f, 1.0f, 1.0f})));
+    quads.add(Vec3f {0.0f, 0.0f, 0.0f});
+    quads.add(Vec3f {1.0f, 0.0f, 0.0f});
+    scene.render("profile_off");
+    CHECK(scene.renderer.profile().empty());
+
+    scene.controller().show_profile = true;
+    const auto start = std::chrono::steady_clock::now();
+    while (scene.renderer.profile().empty() && std::chrono::steady_clock::now() - start < std::chrono::seconds(10)) {
+        scene.render("profile");
+    }
+    const auto& entries = scene.renderer.profile();
+    const auto  find    = [&entries](const std::string& name) {
+        return std::find_if(entries.begin(), entries.end(), [&name](const ProfileEntry& entry) { return entry.name == name; });
+    };
+    CHECK(!entries.empty());
+    if (entries.empty()) {
+        return;
+    }
+    CHECK(entries.front().name == "Frame");
+    CHECK(entries.front().gpu_milliseconds > 0.0);
+    CHECK(entries.front().cpu_milliseconds > 0.0);
+    const auto pass   = find("Opaque");
+    const auto shader = find("PBR");
+    CHECK(pass != entries.end() && shader == pass + 1);
+    if (shader != entries.end()) {
+        CHECK(shader->depth == 2);
+        CHECK(check::near(static_cast<float>(shader->draw_calls), 1.0f, 1e-3f));
+        CHECK(check::near(static_cast<float>(shader->triangles), 4.0f, 1e-3f));
+        CHECK(shader->gpu_milliseconds <= entries.front().gpu_milliseconds);
+    }
+
+    scene.controller().show_profile = false;
+    scene.render("profile_off_again");
+    CHECK(scene.renderer.profile().empty());
 }
 
 }    // namespace
@@ -420,5 +497,7 @@ int main() {
     many_textures_in_one_draw_call_stay_apart();
     wireframe_draws_only_edges();
     text_appears_at_its_place_for_one_frame();
+    ambient_occlusion_darkens_only_ambient_light();
+    profile_lists_passes_and_shaders();
     return check::result();
 }

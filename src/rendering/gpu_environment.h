@@ -19,7 +19,8 @@ struct GpuEnvironment {
     float         exposure {1.0f};
     std::uint32_t sky_visible {0};
     float         light_shafts {0.0f};
-    float         padding[2] {};
+    float         ambient_occlusion {0.0f};
+    float         ambient_occlusion_radius {1.0f};
 
     GpuEnvironment() = default;
     explicit GpuEnvironment(const Environment& environment);
@@ -29,3 +30,4 @@ static_assert(sizeof(GpuEnvironment) == 80);
 static_assert(offsetof(GpuEnvironment, horizon_color) == 16);
 static_assert(offsetof(GpuEnvironment, exposure) == 60);
 static_assert(offsetof(GpuEnvironment, light_shafts) == 68);
+static_assert(offsetof(GpuEnvironment, ambient_occlusion_radius) == 76);

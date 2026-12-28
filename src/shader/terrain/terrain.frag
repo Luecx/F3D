@@ -136,7 +136,7 @@ void main() {
     surface.metallic     = 0.0;
     surface.roughness    = mix(0.92, 0.32, wet * (above > 0.0 ? 1.0 : 0.0));
     surface.transmission = 0.0;
-    surface.occlusion    = v_occlusion * (0.65 + 0.35 * ground_height);
+    surface.occlusion    = v_occlusion * (0.65 + 0.35 * ground_height) * ambient_occlusion();
     surface.translucency = vec3(0.0);
     out_color            = vec4(apply_fog(evaluate_lit_color(surface), v_world_position), 1.0);
 }

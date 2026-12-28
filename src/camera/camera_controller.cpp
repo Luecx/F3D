@@ -7,7 +7,9 @@
 
 CameraController::CameraController()
     : wireframe(false)
+    , ambient_occlusion(true)
     , show_frame_rate(true)
+    , show_profile(false)
     , move_speed(5.0f)
     , look_sensitivity(0.15f)
     , look_speed(90.0f)
@@ -24,6 +26,8 @@ CameraController::CameraController()
     , mode_toggle_pressed(false)
     , wireframe_key_pressed(false)
     , frame_rate_key_pressed(false)
+    , ambient_occlusion_key_pressed(false)
+    , profile_key_pressed(false)
     , active_(true)
     , mode_(Mode::Fly) {}
 

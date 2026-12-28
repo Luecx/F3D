@@ -3,6 +3,7 @@
 #include "../gldata/index_buffer_data.h"
 #include "../gldata/vao_data.h"
 #include "../gldata/vbo_data.h"
+#include "draw_count.h"
 #include "draw_range.h"
 #include "mesh_geometry.h"
 
@@ -20,7 +21,7 @@ class MeshBuffers {
 
     MeshBuffers(const MeshGeometry& geometry, const std::vector<std::uint32_t>& indices);
 
-    void draw(const DrawRange& range, int instance_count) const;
+    DrawCount draw(const DrawRange& range, int instance_count) const;
 
     private:
     VBOData         positions_;

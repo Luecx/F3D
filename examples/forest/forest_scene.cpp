@@ -77,6 +77,8 @@ void ForestScene::create_light() {
     environment.fog_falloff    = 0.05f;
     environment.light_shafts   = 3.2f;
     environment.exposure       = 0.95f;
+    environment.ambient_occlusion        = 1.0f;
+    environment.ambient_occlusion_radius = 1.2f;
     renderer_.set_environment(environment);
 }
 

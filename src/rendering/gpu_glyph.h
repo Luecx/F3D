@@ -10,7 +10,7 @@ struct GpuGlyph {
     Vec4f         color;
     Vec2f         position;
     float         size;
-    std::uint32_t character;    ///< Index in the font image.
+    std::uint32_t character;    ///< Index in the font image. 0 is the space and fills its whole area.
 };
 
 static_assert(sizeof(GpuGlyph) == 32);

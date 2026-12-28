@@ -31,7 +31,7 @@ void main() {
     surface.metallic     = 0.0;
     surface.roughness    = material.roughness;
     surface.transmission = 0.0;
-    surface.occlusion    = v_occlusion;
+    surface.occlusion    = v_occlusion * ambient_occlusion();
     surface.translucency = material.translucency * v_occlusion;
     out_color            = vec4(apply_fog(evaluate_lit_color(surface), v_world_position), 1.0);
 }

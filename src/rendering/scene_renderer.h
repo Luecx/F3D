@@ -2,6 +2,7 @@
 
 #include "../material/shader_group.h"
 #include "../math/frustum.h"
+#include "profiler_scope.h"
 #include "render_scene.h"
 
 /**
@@ -11,6 +12,8 @@
  */
 class SceneRenderer {
     public:
+    explicit SceneRenderer(Profiler& profiler)
+        : profiler_(profiler) {}
     virtual ~SceneRenderer() = default;
 
     /// Draw calls since the last reset.
@@ -31,8 +34,14 @@ class SceneRenderer {
     /// Draws the foliage of all shadow casters.
     void draw_foliage_shadow_casters(const RenderScene& scene, const Frustum& frustum);
 
+    Profiler& profiler() const {
+        return profiler_;
+    }
+
     private:
     static void prepare(const RenderItem& item);
+    void        add(const DrawCount& count);
 
+    Profiler&   profiler_;
     int         draw_calls_ {0};
 };

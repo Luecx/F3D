@@ -22,6 +22,9 @@ class OITRenderer {
     bool resize(int width, int height);
 
     void begin_opaque(const Vec3f& background);
+
+    /// Continues the opaque pass after another framebuffer was used. Keeps the depth and replaces all colors.
+    void restart_colors(const Vec3f& background);
     void begin_transparent();
 
     /// The image with all opaque parts and its depth. Valid until the next resize().

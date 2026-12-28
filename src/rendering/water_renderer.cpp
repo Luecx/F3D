@@ -17,7 +17,11 @@ void WaterRenderer::render(const RenderScene& scene, const Frustum& frustum, con
     if (!resize(size.width, size.height)) {
         return;
     }
-    target.copy_to(*copy_, width_, height_);
+    {
+        const ProfilerScope scope(profiler(), "Copy");
+        target.copy_to(*copy_, width_, height_);
+    }
+    const ProfilerScope scope(profiler(), "Surface");
     target.bind();
 
     GLState::set_depth_test(true);

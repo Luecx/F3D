@@ -54,6 +54,13 @@ bool TextRenderer::init(const std::filesystem::path& shader_directory, const std
 }
 
 void TextRenderer::add(const Text& text) {
+    if (text.background[3] > 0.0f) {
+        add_glyphs(text, text.background, true);    // first, because the edges of characters overlap their neighbours
+    }
+    add_glyphs(text, text.color, false);
+}
+
+void TextRenderer::add_glyphs(const Text& text, const Vec4f& color, bool filled) {
     const float advance  = text.size * FontAtlas::WIDTH / FontAtlas::HEIGHT;
     Vec2f       position = text.position;
     for (std::size_t i = 0; i < text.content.size();) {
@@ -62,8 +69,10 @@ void TextRenderer::add(const Text& text) {
             position = Vec2f {text.position[0], position[1] + text.size};
             continue;
         }
-        if (character > FontAtlas::FIRST_CHARACTER) {
-            glyphs_.push_back({text.color, position, text.size, character - FontAtlas::FIRST_CHARACTER});
+        if (filled) {
+            glyphs_.push_back({color, position, text.size, 0});
+        } else if (character > FontAtlas::FIRST_CHARACTER) {
+            glyphs_.push_back({color, position, text.size, character - FontAtlas::FIRST_CHARACTER});
         }
         position[0] += advance;
     }

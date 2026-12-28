@@ -21,6 +21,9 @@ out float v_occlusion;
 flat out uint v_material;
 flat out vec4 v_custom;
 
+// The depth pass and the materials have to compute exactly the same depth.
+invariant gl_Position;
+
 void main() {
     mat4 model          = instances[gl_InstanceID].transform;
     vec4 world_position = model * vec4(in_position, 1.0);

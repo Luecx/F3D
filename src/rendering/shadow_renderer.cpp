@@ -68,11 +68,16 @@ void ShadowRenderer::render_face(const RenderScene& scene, ShadowMap& shadow_map
     shadow_map.begin(face);
     const Frustum frustum(view_projection);
 
-    solid_shader_.start();
-    solid_shader_.load_view_projection(view_projection);
-    draw_solid_shadow_casters(scene, frustum);
-
-    foliage_shader_.start();
-    foliage_shader_.load_view_projection(view_projection);
-    draw_foliage_shadow_casters(scene, frustum);
+    {
+        const ProfilerScope scope(profiler(), "Solid");
+        solid_shader_.start();
+        solid_shader_.load_view_projection(view_projection);
+        draw_solid_shadow_casters(scene, frustum);
+    }
+    {
+        const ProfilerScope scope(profiler(), "Foliage");
+        foliage_shader_.start();
+        foliage_shader_.load_view_projection(view_projection);
+        draw_foliage_shadow_casters(scene, frustum);
+    }
 }

@@ -16,6 +16,7 @@ MeshBuffers::MeshBuffers(const MeshGeometry& geometry, const std::vector<std::ui
     vao_.set_indices(indices_);
 }
 
-void MeshBuffers::draw(const DrawRange& range, int instance_count) const {
+DrawCount MeshBuffers::draw(const DrawRange& range, int instance_count) const {
     vao_.draw_instanced(range.first_index, range.index_count, instance_count);
+    return {1, static_cast<std::uint64_t>(range.index_count / 3) * static_cast<std::uint64_t>(instance_count)};
 }

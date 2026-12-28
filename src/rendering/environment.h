@@ -20,5 +20,8 @@ struct Environment {
     float fog_falloff {0.05f};    ///< How fast the fog gets thinner with the height.
     float light_shafts {0.0f};    ///< Strength of the sunlight in the fog. Needs fog and a light with shadows.
 
+    float ambient_occlusion {0.0f};           ///< Darkens the light from all sides in corners. 0 turns it off, 1 is realistic.
+    float ambient_occlusion_radius {1.0f};    ///< Up to this distance objects darken each other.
+
     float exposure {1.0f};
 };

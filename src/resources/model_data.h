@@ -3,6 +3,7 @@
 #include "../gldata/ssbo_data.h"
 #include "../material/shader_group.h"
 #include "../math/bounding_box.h"
+#include "draw_count.h"
 #include "draw_group.h"
 #include "material_data.h"
 #include "mesh_data.h"
@@ -42,12 +43,12 @@ class ModelData : public ResourceData {
     }
     bool has_group(ShaderGroup group) const;
 
-    /// Draws all parts that belong to a shader group. Returns the number of draw calls.
-    int draw(ShaderGroup group, int instance_count) const;
+    /// Draws all parts that belong to a shader group.
+    DrawCount draw(ShaderGroup group, int instance_count) const;
 
     /// Draws everything without holes and ignores the materials. Foliage is left out, its shape depends on the
-    /// texture. Returns the number of draw calls.
-    int draw_solid_geometry(int instance_count) const;
+    /// texture.
+    DrawCount draw_solid_geometry(int instance_count) const;
 
     protected:
     void load_to_ram() override {}    // the mesh is a resource of its own

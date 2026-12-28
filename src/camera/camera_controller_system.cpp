@@ -69,6 +69,8 @@ void CameraControllerSystem::process(ecs::ECS* ecs, double delta) {
 
         toggle(window_, GLFW_KEY_X, controller->wireframe_key_pressed, controller->wireframe);
         toggle(window_, GLFW_KEY_F, controller->frame_rate_key_pressed, controller->show_frame_rate);
+        toggle(window_, GLFW_KEY_O, controller->ambient_occlusion_key_pressed, controller->ambient_occlusion);
+        toggle(window_, GLFW_KEY_P, controller->profile_key_pressed, controller->show_profile);
 
         bool toggle_key = glfwGetKey(window_, GLFW_KEY_TAB) == GLFW_PRESS;
         if (toggle_key && !controller->mode_toggle_pressed) {

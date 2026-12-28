@@ -47,8 +47,12 @@ bool OITRenderer::resize(int width, int height) {
 
 void OITRenderer::begin_opaque(const Vec3f& background) {
     GLState::set_depth_write(true);    // clearing respects the depth mask
-    opaque_->clear_color(0, background[0], background[1], background[2], 1.0f);
+    restart_colors(background);
     opaque_->clear_depth();
+}
+
+void OITRenderer::restart_colors(const Vec3f& background) {
+    opaque_->clear_color(0, background[0], background[1], background[2], 1.0f);
     GLState::set_viewport(width_, height_);
 }
 

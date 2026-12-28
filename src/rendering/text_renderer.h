@@ -27,6 +27,9 @@ class TextRenderer {
     }
 
     private:
+    /// Adds one glyph per character. With @p filled as areas, otherwise without the invisible spaces.
+    void                         add_glyphs(const Text& text, const Vec4f& color, bool filled);
+
     TextShader                   shader_;
     VAOData                      vao_;
     SSBOData                     buffer_;

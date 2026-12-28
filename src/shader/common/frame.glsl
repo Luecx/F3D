@@ -1,5 +1,5 @@
 // Camera and lights. Mirrors GpuFrame in rendering/gpu_frame.h and the light structs in lighting/.
-// The handles of the shadow maps are 0 if the light casts no shadows.
+// The handles of the shadow maps are 0 if the light casts no shadows, the one of the ambient occlusion if there is none.
 
 struct DirectionalLight {
     vec3  color;
@@ -49,7 +49,8 @@ struct Environment {
     float exposure;
     uint  sky_visible;
     float light_shafts;
-    vec2  padding;
+    float ambient_occlusion;
+    float ambient_occlusion_radius;
 };
 
 layout(std430, row_major, binding = 1) readonly buffer Frame {
@@ -61,6 +62,8 @@ layout(std430, row_major, binding = 1) readonly buffer Frame {
     int              point_light_count;
     float            time; // in seconds
     uint             wireframe; // 1 if only the edges of the triangles are drawn
+    uvec2            ambient_occlusion;
+    vec2             padding;
     Environment      environment;
     DirectionalLight directional_lights[MAX_DIRECTIONAL_LIGHTS];
     SpotLight        spot_lights[MAX_SPOT_LIGHTS];

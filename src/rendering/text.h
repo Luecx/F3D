@@ -10,4 +10,5 @@ struct Text {
     Vec2f       position {0.0f, 0.0f};          ///< Upper left corner in pixels, from the upper left corner of the window.
     float       size {20.0f};                   ///< Height of a line in pixels. Every character is half as wide.
     Vec4f       color {1.0f, 1.0f, 1.0f, 1.0f};    ///< As it appears on the screen, with alpha.
+    Vec4f       background {0.0f, 0.0f, 0.0f, 0.0f};    ///< Fills the area of all characters, also of spaces.
 };
