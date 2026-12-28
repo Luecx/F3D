@@ -15,7 +15,7 @@ ResourceManager::~ResourceManager() {
     // Handles that outlive the manager must not free GL objects after the context is gone.
     for (const auto& [key, resource] : resources_) {
         if (resource->state_ == ResourceState::Gpu) {
-            resource->unload_from_gpu();
+            unload_from_gpu(*resource);
             resource->state_ = ResourceState::Drive;
         }
     }
@@ -145,7 +145,8 @@ std::string ResourceManager::find_file(const std::string& file, const char* subf
 }
 
 bool ResourceManager::needs_ram(const ResourceData& resource) {
-    return !resource.has_ram_data() && (resource.is_required(ResourceState::Ram) || needs_gpu(resource));
+    const bool wanted = resource.is_required(ResourceState::Ram) && !resource.ram_reload_failed_;
+    return !resource.has_ram_data() && (wanted || needs_gpu(resource));
 }
 
 bool ResourceManager::needs_gpu(const ResourceData& resource) {
@@ -155,6 +156,7 @@ bool ResourceManager::needs_gpu(const ResourceData& resource) {
 void ResourceManager::fail(ResourceData& resource, const std::string& reason) {
     if (resource.state_ == ResourceState::Gpu) {
         // Only the RAM copy could not be read again. The GPU data is still good.
+        resource.ram_reload_failed_ = true;
         logging::log(logging::RESOURCES, logging::ERROR, "Failed to reload " + resource.name() + ": " + reason);
         return;
     }
@@ -182,6 +184,7 @@ void ResourceManager::request_ram_load(const std::string& key, ResourceData& res
 
 bool ResourceManager::upload(ResourceData& resource) {
     try {
+        resource.gpu_prepared_ = true;
         if (!resource.prepare_gpu()) {
             return false;
         }
@@ -190,20 +193,28 @@ bool ResourceManager::upload(ResourceData& resource) {
         logging::log(logging::RESOURCES, logging::INFO, "Loaded " + resource.name());
         return true;
     } catch (const std::exception& error) {
-        resource.unload_from_gpu();
+        unload_from_gpu(resource);
         fail(resource, error.what());
         return false;
     }
 }
 
+void ResourceManager::unload_from_gpu(ResourceData& resource) {
+    resource.unload_from_gpu();
+    resource.gpu_prepared_      = false;
+    resource.ram_reload_failed_ = false;
+}
+
 void ResourceManager::unload_unused(ResourceData& resource) {
-    if (resource.state_ == ResourceState::Gpu && !resource.is_required(ResourceState::Gpu)) {
-        resource.unload_from_gpu();
+    // An upload that was given up while it waited for other resources has requested them already.
+    if (resource.gpu_prepared_ && !resource.is_required(ResourceState::Gpu)) {
+        unload_from_gpu(resource);
         resource.state_ = ResourceState::Ram;
     }
     const bool waits_for_upload = needs_gpu(resource);
     if (!resource.is_required(ResourceState::Ram) && !waits_for_upload) {
         resource.unload_from_ram();
+        resource.ram_reload_failed_ = false;
     }
     if (resource.state_ == ResourceState::Ram && !resource.has_ram_data()) {
         resource.state_ = ResourceState::Drive;
@@ -217,7 +228,7 @@ void ResourceManager::remove_unreferenced() {
         // New references are only created from existing handles or by the get functions, which need the lock.
         if (it->second.use_count() == 1) {
             if (it->second->state_ == ResourceState::Gpu) {
-                it->second->unload_from_gpu();
+                unload_from_gpu(*it->second);
             }
             removed.push_back(std::move(it->second));
             it = resources_.erase(it);

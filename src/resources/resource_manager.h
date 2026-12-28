@@ -76,6 +76,7 @@ class ResourceManager {
     void                                                 finish_ram_load(ResourceData& resource);
     void                                                 request_ram_load(const std::string& key, ResourceData& resource);
     bool                                                 upload(ResourceData& resource);
+    static void                                          unload_from_gpu(ResourceData& resource);
     void                                                 unload_unused(ResourceData& resource);
     void                                                 remove_unreferenced();
 

@@ -6,7 +6,10 @@
 #include "resources/resource_manager.h"
 #include "test_window.h"
 
+#include <chrono>
+#include <filesystem>
 #include <string>
+#include <thread>
 
 namespace {
 
@@ -17,6 +20,18 @@ void collect_garbage(ResourceManager& resources) {
     for (int i = 0; i < 10; ++i) {
         resources.update();
     }
+}
+
+/// Like finish_loading(), but gives up after a while.
+bool stops_loading(ResourceManager& resources) {
+    for (int i = 0; i < 500; ++i) {
+        resources.update();
+        if (!resources.is_loading()) {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return false;
 }
 
 void same_file_gives_the_same_resource(ResourceManager& resources) {
@@ -115,6 +130,51 @@ void changed_materials_reach_the_model(ResourceManager& resources) {
     CHECK(material->base_color().texture()->gpu_handle() != 0);
 }
 
+/// The file of a loaded mesh disappears, then somebody asks for its triangles.
+void a_failed_reload_keeps_the_gpu_data(ResourceManager& resources) {
+    namespace fs        = std::filesystem;
+    const fs::path file = fs::temp_directory_path() / "f3d_test_reload.obj";
+    fs::copy_file(ASSETS + "/quad.obj", file, fs::copy_options::overwrite_existing);
+    const auto model = resources.get_model(file.string());
+    resources.finish_loading();
+    CHECK(model->state() == ResourceState::Gpu);
+
+    fs::remove(file);
+    {
+        const auto triangles = model->mesh().with_state(ResourceState::Ram);
+        CHECK(stops_loading(resources));
+        CHECK(triangles->geometry() == nullptr);
+        CHECK(model->state() == ResourceState::Gpu);
+        CHECK(model->mesh()->state() == ResourceState::Gpu);
+    }
+    collect_garbage(resources);
+
+    // A new request tries again
+    fs::copy_file(ASSETS + "/quad.obj", file);
+    const auto triangles = model->mesh().with_state(ResourceState::Ram);
+    CHECK(stops_loading(resources));
+    CHECK(triangles->geometry() != nullptr);
+    fs::remove(file);
+}
+
+void a_cancelled_upload_releases_its_dependencies(ResourceManager& resources) {
+    collect_garbage(resources);
+    auto model = resources.get_model("slots.obj");
+    resources.update();    // the model has requested its mesh now, but the mesh is not loaded yet
+    CHECK(model->state() != ResourceState::Gpu);
+    const auto reference = model.with_state(ResourceState::Drive);
+    model.reset();
+    resources.finish_loading();
+    collect_garbage(resources);
+    CHECK(reference->state() != ResourceState::Gpu);
+    CHECK(reference->mesh()->state() == ResourceState::Drive);
+
+    // The model can still be loaded later
+    model = reference.with_state(ResourceState::Gpu);
+    resources.finish_loading();
+    CHECK(model->state() == ResourceState::Gpu);
+}
+
 void unused_resources_are_freed(ResourceManager& resources) {
     collect_garbage(resources);
     CHECK(resources.resource_count() == 0);
@@ -156,6 +216,8 @@ int main() {
         mtl_values_are_converted(resources);
         failures_are_reported(resources);
         changed_materials_reach_the_model(resources);
+        a_failed_reload_keeps_the_gpu_data(resources);
+        a_cancelled_upload_releases_its_dependencies(resources);
         unused_resources_are_freed(resources);
         handles_may_be_dropped_while_loading(resources);
     }

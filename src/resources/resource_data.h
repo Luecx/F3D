@@ -65,5 +65,7 @@ class ResourceData {
     std::atomic<int>           ram_requests_ {0};
     std::atomic<int>           gpu_requests_ {0};
     std::atomic<bool>          loading_ {false};
-    std::string                load_error_;    ///< Written by the loading thread before loading_ becomes false.
+    bool                       gpu_prepared_ {false};         ///< prepare_gpu() ran, unload_from_gpu() has to undo it.
+    bool                       ram_reload_failed_ {false};    ///< On the GPU, but the RAM data could not be read again.
+    std::string                load_error_;                   ///< Written by the loading thread before loading_ becomes false.
 };
