@@ -8,7 +8,8 @@
 /** @brief Mixes the opaque and the transparent image and converts the result for the screen. */
 class TonemappingShader : public ShaderProgram {
     public:
-    bool init(const std::filesystem::path& shader_directory);
+    /// @param for_view Keeps linear colors, because the image appears inside of another one that is converted later.
+    bool init(const std::filesystem::path& shader_directory, bool for_view = false);
 
     void load_images(const TextureData& opaque, const TextureData& accumulation, const TextureData& revealage) const;
 

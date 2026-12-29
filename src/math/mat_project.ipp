@@ -51,6 +51,22 @@ typename std::enable_if<R == 4 && C == 4, Matrix<TYPE, ROWS, COLS>>::type Matrix
 template<typename TYPE, int ROWS, int COLS>
 template<int R, int C>
 typename std::enable_if<R == 4 && C == 4, Matrix<TYPE, ROWS, COLS>>::type
+    Matrix<TYPE, ROWS, COLS>::view_frustum(TYPE left, TYPE right, TYPE bottom, TYPE top, TYPE near, TYPE far) {
+    Matrix<TYPE, ROWS, COLS> projectionMatrix {};
+
+    projectionMatrix(0, 0) = 2 * near / (right - left);
+    projectionMatrix(1, 1) = 2 * near / (top - bottom);
+    projectionMatrix(0, 2) = (right + left) / (right - left);
+    projectionMatrix(1, 2) = (top + bottom) / (top - bottom);
+    projectionMatrix(2, 2) = -(far + near) / (far - near);
+    projectionMatrix(3, 2) = -1;
+    projectionMatrix(2, 3) = -2 * near * far / (far - near);
+
+    return projectionMatrix;
+}
+template<typename TYPE, int ROWS, int COLS>
+template<int R, int C>
+typename std::enable_if<R == 4 && C == 4, Matrix<TYPE, ROWS, COLS>>::type
     Matrix<TYPE, ROWS, COLS>::view_orthogonal(TYPE left, TYPE right, TYPE bottom, TYPE top, TYPE near, TYPE far) {
     Matrix<TYPE, ROWS, COLS> projectionMatrix {};
 

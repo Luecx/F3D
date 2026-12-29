@@ -4,7 +4,7 @@
 #include "../math/frustum.h"
 #include "../profiling/profiler_scope.h"
 #include "../scene/render_scene.h"
-#include "common/pbr_shader.h"
+#include "common/scene_shader.h"
 
 /**
  * @brief Base class of all renderers that draw models.
@@ -27,8 +27,8 @@ class RendererScene {
 
     protected:
     /// Draws the parts of all models that belong to a shader group.
-    /// @param pbr_shader Learns what each model mirrors, if it is the active shader.
-    void draw_group(const RenderScene& scene, const Frustum& frustum, ShaderGroup group, const PbrShader* pbr_shader = nullptr);
+    /// @param shader The active shader. Shaders without uniforms for single models do not need it.
+    void draw_group(const RenderScene& scene, const Frustum& frustum, ShaderGroup group, const SceneShader* shader = nullptr);
 
     /// Draws all shadow casters without materials, except for foliage.
     void draw_solid_shadow_casters(const RenderScene& scene, const Frustum& frustum);

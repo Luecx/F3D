@@ -4,9 +4,13 @@
 #include "../components/model_component.h"
 #include "../core/config.h"
 #include "../logging/logging.h"
+#include "../math/transformation.h"
+#include "../views/display.h"
+#include "../views/portal.h"
 
-RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& camera) {
+RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& viewer) {
     RenderScene scene;
+    scene.views = collect_views(ecs, viewer);
     for (auto& entity : ecs.each<ModelComponent, Instances>()) {
         const auto& component = *entity.get<ModelComponent>();
         auto&       instances = *entity.get<Instances>();
@@ -22,16 +26,20 @@ RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& camera) {
         item.instances     = instances.buffer();
         item.instances_revision = instances.revision();
         item.bounds        = instances.world_bounds(component.model->bounds());
-        const float distance = item.bounds.distance(camera);
-        item.in_range        = distance >= component.min_distance && distance < component.max_distance;
-        if (!item.in_range && !component.casts_shadows) {
-            continue;
-        }
+        item.min_distance  = component.min_distance;
+        item.max_distance  = component.max_distance;
         item.casts_shadows = component.casts_shadows;
         item.double_sided  = component.double_sided;
         if (auto* reflection = entity.get<Reflection>()) {
             reflection->update();
             item.reflection = reflection;
+        }
+        if (const auto* display = entity.get<Display>(); display && display->view.id < ecs.entities.size()) {
+            item.view = ecs[display->view].get<View>();
+        }
+        if (const auto* transform = entity.get<Transformation>(); transform && entity.get<Portal>()) {
+            const Vec3f normal = transform->global_zaxis();
+            item.front         = Vec4f {normal[0], normal[1], normal[2], -normal.dot(transform->global_position())};
         }
         scene.items.push_back(item);
     }
@@ -39,6 +47,19 @@ RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& camera) {
     scene.spot_lights        = collect_lights<SpotLight>(ecs, config::MAX_SPOT_LIGHTS);
     scene.point_lights       = collect_lights<PointLight>(ecs, config::MAX_POINT_LIGHTS);
     return scene;
+}
+
+std::vector<RenderView> SceneCollector::collect_views(ecs::ECS& ecs, const Vec3f& viewer) {
+    std::vector<RenderView> views;
+    for (auto& entity : ecs.each<View>()) {
+        auto* view = entity.get<View>();
+        view->update();
+        const auto camera = entity.get<Portal>() ? CameraView::through_portal(ecs, entity.id(), viewer) : CameraView::from_entity(ecs, entity.id(), view->width, view->height);
+        if (camera) {
+            views.push_back(RenderView {view, *camera});
+        }
+    }
+    return views;
 }
 
 template<typename Light>

@@ -6,6 +6,7 @@
 #include "../logging/logging.h"
 #include "../profiling/profile_table.h"
 #include "../profiling/profiler_scope.h"
+#include "../scene/visible_views.h"
 
 #include <algorithm>
 #include <cassert>
@@ -71,14 +72,9 @@ void RendererMaster::render_frame() {
     const int image_width  = std::max(static_cast<int>(static_cast<float>(width) * render_scale_), 1);
     const int image_height = std::max(static_cast<int>(static_cast<float>(height) * render_scale_), 1);
     window_fbo_->set_size(width, height);
-    if (!resize_main_fbos(image_width, image_height)) {
-        renderer_text_->clear();
-        return;
-    }
 
-    const auto  camera = CameraView::from_entity(ecs_, active_camera_, width, height);
+    const auto  camera     = CameraView::from_entity(ecs_, active_camera_, width, height);
     const auto* controller = camera ? ecs_[active_camera_].get<CameraController>() : nullptr;
-    const bool  wireframe  = controller && controller->wireframe;
     profiler_->set_enabled(controller && controller->show_profile);
     profiler_->begin_frame();
 
@@ -90,71 +86,38 @@ void RendererMaster::render_frame() {
         logging::log(logging::RENDER, logging::WARNING, "No active camera with a Transformation, nothing is drawn");
         warned_about_camera_ = true;
     }
-
-    // The edges of a wireframe hide nothing.
-    const bool ambient_occlusion = camera && !wireframe && environment_.ambient_occlusion > 0.0f && (!controller || controller->ambient_occlusion)
-                                   && resize_ambient_occlusion_fbos(image_width, image_height);
-
-    const CameraView view = camera.value_or(CameraView {});
-    const Frustum    frustum(view.view_projection);
-    frame_data_->upload(view, scene, environment_, static_cast<float>(time_), wireframe, ambient_occlusion ? ao_fbo_->attachment(GL_COLOR_ATTACHMENT0)->handle() : 0);
-    frame_data_->bind();
     materials_->bind();
     scene.materials_revision = materials_->revision();
+    const CameraView view    = camera.value_or(CameraView {});
+    scene.set_viewer(view.position);
     profiler_->end();
 
-    renderer_shadow_->reset_draw_calls();
-    renderer_depth_->reset_draw_calls();
-    renderer_lit_->reset_draw_calls();
-    renderer_water_->reset_draw_calls();
-    renderer_transparent_->reset_draw_calls();
+    Passes passes;
+    passes.wireframe         = controller && controller->wireframe;
+    passes.sky               = camera && environment_.sky_visible;
+    // The edges of a wireframe hide nothing.
+    passes.ambient_occlusion = camera && !passes.wireframe && environment_.ambient_occlusion > 0.0f && (!controller || controller->ambient_occlusion);
 
     // The last argument is always the framebuffer that a renderer draws into. Shadow maps belong to their lights,
-    // reflections to their entities.
+    // reflections and the images of views to their entities. All images share the shadow maps.
     {
         const ProfilerScope scope(*profiler_, "Shadows");
+        renderer_shadow_->reset_draw_calls();
         renderer_shadow_->render(scene);
     }
     {
         const ProfilerScope scope(*profiler_, "Reflections");
         renderer_reflection_->render(scene, environment_, background_, static_cast<float>(time_));
-        frame_data_->bind();    // it looks at the scene from other places
     }
-    if (ambient_occlusion) {
-        {
-            const ProfilerScope scope(*profiler_, "Depth and normals");
-            renderer_depth_->render(scene, frustum, *normal_fbo_);
-        }
-        const ProfilerScope scope(*profiler_, "Ambient occlusion");
-        renderer_ambient_occlusion_->render(*normal_fbo_, *ao_fbo_);
+    render_views(view, scene, passes);
+
+    reset_draw_calls();
+    if (!select_fbos(image_width, image_height)) {
+        renderer_text_->clear();
+        profiler_->end_frame();
+        return;
     }
-    // Only models are drawn as wireframe. The passes that cover the whole image need filled triangles.
-    {
-        const ProfilerScope scope(*profiler_, "Opaque");
-        GLState::set_wireframe(wireframe);
-        renderer_lit_->render(scene, frustum, background_, ambient_occlusion, *main_fbo_);
-        GLState::set_wireframe(false);
-    }
-    if (environment_.sky_visible && camera) {
-        const ProfilerScope scope(*profiler_, "Sky");
-        renderer_sky_->render(*main_fbo_);
-    }
-    {
-        const ProfilerScope scope(*profiler_, "Water");
-        GLState::set_wireframe(wireframe);
-        renderer_water_->render(scene, frustum, *main_fbo_);
-        GLState::set_wireframe(false);
-    }
-    if (environment_.light_shafts > 0.0f && environment_.fog_density > 0.0f) {
-        const ProfilerScope scope(*profiler_, "Light shafts");
-        renderer_light_shafts_->render(*main_fbo_);
-    }
-    {
-        const ProfilerScope scope(*profiler_, "Transparent");
-        GLState::set_wireframe(wireframe);
-        renderer_transparent_->render(scene, frustum, *transparent_fbo_);
-        GLState::set_wireframe(false);
-    }
+    render_scene(view, scene, passes);
     const bool smooth = antialiasing_ && final_fbo_->resize(image_width, image_height);
     {
         const ProfilerScope scope(*profiler_, "Tonemapping");
@@ -179,31 +142,103 @@ void RendererMaster::render_frame() {
     statistics_.shadow_draw_calls     = renderer_shadow_->draw_calls();
     statistics_.depth_draw_calls      = renderer_depth_->draw_calls();
     statistics_.reflection_draw_calls = renderer_reflection_->draw_calls();
-    statistics_.main_draw_calls       = renderer_lit_->draw_calls() + renderer_water_->draw_calls() + renderer_transparent_->draw_calls();
+    statistics_.main_draw_calls       = main_draw_calls();
     GL_ERROR_CHECK();
 }
 
-void RendererMaster::create_fbos() {
-    using Formats    = FBOData::Formats;
-    normal_fbo_      = std::make_unique<FBOData>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}});
-    ao_fbo_          = std::make_unique<FBOData>(Formats {{GL_COLOR_ATTACHMENT0, GL_R8}});
-    main_fbo_        = std::make_unique<FBOData>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT32F}});
-    transparent_fbo_ = std::make_unique<FBOData>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_COLOR_ATTACHMENT1, GL_R16F}});
-    final_fbo_       = std::make_unique<FBOData>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA8}});
-    window_fbo_      = std::make_unique<WindowFBOData>();
+void RendererMaster::render_views(const CameraView& camera, RenderScene& scene, const Passes& passes) {
+    reset_draw_calls();
+    const auto views = visible_views(scene, camera);
+    if (!views.empty()) {
+        const ProfilerScope scope(*profiler_, "Views");
+        for (const RenderView& view : views) {
+            ViewImages& images = *view.view->images();
+            if (select_fbos(images.width(), images.height())) {
+                render_scene(view.camera, scene, passes);
+                renderer_view_tonemapping_->render(*main_fbo_, *transparent_fbo_, images.next());
+                images.swap();
+            }
+        }
+    }
+    statistics_.view_draw_calls = renderer_depth_->draw_calls() + main_draw_calls();
 }
 
-bool RendererMaster::resize_main_fbos(int width, int height) {
-    if (!main_fbo_->resize(width, height)) {
+void RendererMaster::render_scene(const CameraView& camera, RenderScene& scene, const Passes& passes) {
+    const Frustum frustum(camera.view_projection);
+    scene.set_viewer(camera.position);
+    frame_data_->upload(camera, scene, environment_, static_cast<float>(time_), passes.wireframe,
+                        passes.ambient_occlusion ? ao_fbo_->attachment(GL_COLOR_ATTACHMENT0)->handle() : 0);
+    frame_data_->bind();
+
+    if (passes.ambient_occlusion) {
+        {
+            const ProfilerScope scope(*profiler_, "Depth and normals");
+            renderer_depth_->render(scene, frustum, *normal_fbo_);
+        }
+        const ProfilerScope scope(*profiler_, "Ambient occlusion");
+        renderer_ambient_occlusion_->render(*normal_fbo_, *ao_fbo_);
+    }
+    // Only models are drawn as wireframe. The passes that cover the whole image need filled triangles.
+    {
+        const ProfilerScope scope(*profiler_, "Opaque");
+        GLState::set_wireframe(passes.wireframe);
+        renderer_lit_->render(scene, frustum, background_, passes.ambient_occlusion, *main_fbo_);
+        GLState::set_wireframe(false);
+    }
+    if (passes.sky) {
+        const ProfilerScope scope(*profiler_, "Sky");
+        renderer_sky_->render(*main_fbo_);
+    }
+    {
+        const ProfilerScope scope(*profiler_, "Water");
+        GLState::set_wireframe(passes.wireframe);
+        renderer_water_->render(scene, frustum, *main_fbo_);
+        GLState::set_wireframe(false);
+    }
+    if (environment_.light_shafts > 0.0f && environment_.fog_density > 0.0f) {
+        const ProfilerScope scope(*profiler_, "Light shafts");
+        renderer_light_shafts_->render(*main_fbo_);
+    }
+    {
+        const ProfilerScope scope(*profiler_, "Transparent");
+        GLState::set_wireframe(passes.wireframe);
+        renderer_transparent_->render(scene, frustum, *transparent_fbo_);
+        GLState::set_wireframe(false);
+    }
+}
+
+void RendererMaster::reset_draw_calls() {
+    renderer_depth_->reset_draw_calls();
+    renderer_lit_->reset_draw_calls();
+    renderer_water_->reset_draw_calls();
+    renderer_transparent_->reset_draw_calls();
+}
+
+int RendererMaster::main_draw_calls() const {
+    return renderer_lit_->draw_calls() + renderer_water_->draw_calls() + renderer_transparent_->draw_calls();
+}
+
+void RendererMaster::create_fbos() {
+    using Formats     = FBOData::Formats;
+    normal_fbos_      = std::make_unique<FBOPool>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}});
+    ao_fbos_          = std::make_unique<FBOPool>(Formats {{GL_COLOR_ATTACHMENT0, GL_R8}});
+    main_fbos_        = std::make_unique<FBOPool>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT32F}});
+    transparent_fbos_ = std::make_unique<FBOPool>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_COLOR_ATTACHMENT1, GL_R16F}});
+    final_fbo_        = std::make_unique<FBOData>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA8}});
+    window_fbo_       = std::make_unique<WindowFBOData>();
+}
+
+bool RendererMaster::select_fbos(int width, int height) {
+    normal_fbo_      = normal_fbos_->get(width, height);
+    ao_fbo_          = ao_fbos_->get(width, height);
+    main_fbo_        = main_fbos_->get(width, height);
+    transparent_fbo_ = transparent_fbos_->get(width, height);
+    if (!normal_fbo_ || !ao_fbo_ || !main_fbo_ || !transparent_fbo_) {
         return false;
     }
-    transparent_fbo_->share_attachment(GL_DEPTH_ATTACHMENT, *main_fbo_);
-    return transparent_fbo_->resize(width, height);
-}
-
-bool RendererMaster::resize_ambient_occlusion_fbos(int width, int height) {
     normal_fbo_->share_attachment(GL_DEPTH_ATTACHMENT, *main_fbo_);
-    return normal_fbo_->resize(width, height) && ao_fbo_->resize(width, height);
+    transparent_fbo_->share_attachment(GL_DEPTH_ATTACHMENT, *main_fbo_);
+    return normal_fbo_->resize(width, height) && transparent_fbo_->resize(width, height);    // checks them with the depth
 }
 
 void RendererMaster::add_profile() {
@@ -241,11 +276,12 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
     renderer_light_shafts_      = std::make_unique<RendererLightShafts>(*profiler_);
     renderer_transparent_       = std::make_unique<RendererTransparent>(*profiler_);
     renderer_tonemapping_       = std::make_unique<RendererTonemapping>();
+    renderer_view_tonemapping_  = std::make_unique<RendererTonemapping>();
     renderer_antialiasing_      = std::make_unique<RendererAntialiasing>();
     renderer_text_              = std::make_unique<RendererText>();
     return renderer_shadow_->init(shader_directory) && renderer_depth_->init(shader_directory) && renderer_ambient_occlusion_->init(shader_directory)
            && renderer_lit_->init(shader_directory) && renderer_reflection_->init(shader_directory) && renderer_sky_->init(shader_directory)
            && renderer_water_->init(shader_directory) && renderer_light_shafts_->init(shader_directory) && renderer_transparent_->init(shader_directory)
-           && renderer_tonemapping_->init(shader_directory) && renderer_antialiasing_->init(shader_directory)
+           && renderer_tonemapping_->init(shader_directory) && renderer_view_tonemapping_->init(shader_directory, true) && renderer_antialiasing_->init(shader_directory)
            && renderer_text_->init(shader_directory, std::filesystem::path(F3D_ASSET_DIRECTORY) / "fonts/dejavu_sans_mono.png");
 }

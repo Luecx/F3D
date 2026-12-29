@@ -2,8 +2,8 @@
 
 #include "../../gldata/gl_state.h"
 
-bool RendererTonemapping::init(const std::filesystem::path& shader_directory) {
-    return shader_.init(shader_directory);
+bool RendererTonemapping::init(const std::filesystem::path& shader_directory, bool for_view) {
+    return shader_.init(shader_directory, for_view);
 }
 
 void RendererTonemapping::render(const FBOData& main, const FBOData& transparent, FBOData& target) {

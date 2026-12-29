@@ -1,9 +1,9 @@
 #include "pbr_shader.h"
 
-void PbrShader::load_reflection(const ReflectionMap* map) const {
-    load_bool(has_reflection_, map != nullptr);
-    if (map) {
-        load_texture(reflection_, map->texture());
+void PbrShader::load_item(const RenderItem& item) const {
+    load_bool(has_reflection_, item.reflection_map != nullptr);
+    if (item.reflection_map) {
+        load_texture(reflection_, item.reflection_map->texture());
     }
 }
 

@@ -263,6 +263,19 @@ MeshGeometry create_body(const Vec3f& size) {
     return builder.finish();
 }
 
+MeshGeometry create_panel(const Vec2f& size) {
+    const Vec3f normal {0.0f, 0.0f, 1.0f};
+    MeshBuilder builder;
+    builder.set_slot("Image");
+    const auto corner = [&](float u, float v) { return builder.add_vertex(Vec3f {(u - 0.5f) * size[0], (v - 0.5f) * size[1], 0.0f}, normal, Vec2f {u, v}); };
+    const auto a      = corner(0.0f, 0.0f);
+    const auto b      = corner(1.0f, 0.0f);
+    const auto c      = corner(1.0f, 1.0f);
+    const auto d      = corner(0.0f, 1.0f);
+    builder.add_quad(a, b, c, d);
+    return builder.finish();
+}
+
 MeshGeometry create_sea(float extent) {
     const Vec3f normal {0.0f, 1.0f, 0.0f};
     MeshBuilder builder;

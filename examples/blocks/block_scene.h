@@ -29,6 +29,16 @@ class BlockScene {
     /// A body of polished metal that mirrors everything around it.
     void                         create_polished_body();
 
+    /// A camera and a large screen that shows its image. The camera sees the screen, too.
+    void                         create_display();
+
+    /// Two portals that face each other.
+    void                         create_portals();
+
+    /// A panel for the image of a view in a frame of blocks.
+    /// @param position The center of the panel, which faces along z before it is turned by @p yaw.
+    ecs::EntityID                add_panel(Paint paint, const Vec3f& position, float yaw, const Vec2f& size);
+
     ResourceHandle<MaterialData> paint_material(const std::string& name, float metallic, float roughness, const std::string& normal_map = {});
 
     /// An entity for all instances of one shape in one color.

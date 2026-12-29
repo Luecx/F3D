@@ -2,12 +2,12 @@
 
 #include "../gldata/gl_state.h"
 
-void RendererScene::draw_group(const RenderScene& scene, const Frustum& frustum, ShaderGroup group, const PbrShader* pbr_shader) {
+void RendererScene::draw_group(const RenderScene& scene, const Frustum& frustum, ShaderGroup group, const SceneShader* shader) {
     for (const RenderItem& item : scene.items) {
         if (item.in_range && item.model->has_group(group) && frustum.intersects(item.bounds)) {
             prepare(item);
-            if (pbr_shader) {
-                pbr_shader->load_reflection(item.reflection_map);
+            if (shader) {
+                shader->load_item(item);
             }
             add(item.model->draw(group, item.instances->count()));
         }

@@ -12,7 +12,11 @@
 #include "material/unlit_material.h"
 #include "math/transformation.h"
 #include "rendering/renderer_master.h"
+#include "scene/camera_view.h"
 #include "test_window.h"
+#include "views/display.h"
+#include "views/portal.h"
+#include "views/view.h"
 
 #include <algorithm>
 #include <array>
@@ -60,6 +64,10 @@ class TestScene {
     }
     Transformation& camera() {
         return *ecs()[camera_].get<Transformation>();
+    }
+
+    ecs::EntityID camera_id() const {
+        return camera_;
     }
 
     ecs::EntityID spawn_with(const Transformation& transform) {
@@ -401,6 +409,138 @@ void mirrors_show_the_world_around_them() {
     CHECK(similar(scene.pixel(0.0f, 0.0f), {255, 0, 0}, 12));
 }
 
+/// Turns an entity into a quad that shows the image of a view. Returns its instances.
+Instances& make_display(TestScene& scene, ecs::EntityID id, ecs::EntityID view, const Vec3f& position, const Vec3f& scale) {
+    scene.ecs()[id].assign<ModelComponent>(scene.quad(unlit(Vec3f {1.0f, 0.0f, 1.0f})), false);
+    scene.ecs()[id].assign<Instances>();
+    scene.ecs()[id].get<Instances>()->add(position, Vec3f {0.0f, 0.0f, 0.0f}, scale);
+    scene.ecs()[id].assign<Display>(view);
+    return *scene.ecs()[id].get<Instances>();
+}
+
+void displays_show_what_their_camera_sees() {
+    TestScene scene;
+    // Far away from the main camera: red on the left, green on the right, blue above both
+    const Vec3f far {500.0f, 0.0f, 0.0f};
+    scene.add_model(scene.quad(unlit(Vec3f {1.0f, 0.0f, 0.0f}))).add(far + Vec3f {-2.0f, -1.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {2.0f, 2.0f, 1.0f});
+    scene.add_model(scene.quad(unlit(Vec3f {0.0f, 1.0f, 0.0f}))).add(far + Vec3f {2.0f, -1.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {2.0f, 2.0f, 1.0f});
+    scene.add_model(scene.quad(unlit(Vec3f {0.0f, 0.0f, 1.0f}))).add(far + Vec3f {0.0f, 3.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {4.0f, 2.0f, 1.0f});
+    const auto camera = scene.spawn_with(Transformation(far + Vec3f {0.0f, 0.0f, 5.0f}));
+    scene.ecs()[camera].assign<PerspectiveCamera>();
+    scene.ecs()[camera].assign<View>(200, 200);
+    const auto id      = scene.ecs().spawn(true);
+    auto&      display = make_display(scene, id, camera, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {4.0f, 4.0f, 1.0f});
+    scene.render("display");
+    CHECK(similar(scene.pixel(-0.2f, -0.3f), {255, 0, 0}, 3));
+    CHECK(similar(scene.pixel(0.2f, -0.3f), {0, 255, 0}, 3));
+    CHECK(similar(scene.pixel(0.0f, 0.4f), {0, 0, 255}, 3));
+    CHECK(scene.renderer.statistics().view_draw_calls == 3);
+    CHECK(scene.renderer.statistics().main_draw_calls == 1);
+
+    // Out of sight the image is not drawn.
+    display.clear();
+    display.add(Vec3f {0.0f, 0.0f, 50.0f});
+    scene.render("display_out_of_sight");
+    CHECK(scene.renderer.statistics().view_draw_calls == 0);
+}
+
+/// The camera of the display is the one of the window, so the display contains itself in its middle. Every frame adds a level.
+void display_sees_itself_one_frame_later() {
+    TestScene  scene;
+    const auto camera = scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, 10.0f}));
+    scene.ecs()[camera].assign<PerspectiveCamera>();
+    scene.ecs()[camera].assign<View>(WIDTH, HEIGHT);
+    const float half = 10.0f * std::tan(3.14159265f / 6.0f);    // of the height that the camera sees
+    scene.add_model(scene.quad(unlit(Vec3f {1.0f, 1.0f, 1.0f}))).add(Vec3f {0.0f, 0.0f, -0.1f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {20.0f, 20.0f, 1.0f});
+    make_display(scene, scene.ecs().spawn(true), camera, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {half * WIDTH / HEIGHT / 2, half / 2, 1.0f});
+    for (int frame = 1; frame <= 3; ++frame) {
+        scene.render("display_itself_" + std::to_string(frame));
+        // The display covers half of the image in each direction, so the borders of the levels are at 1/2, 1/4, ...
+        const float level = std::pow(0.5f, static_cast<float>(frame));
+        CHECK(similar(scene.pixel(0.0f, 1.5f * level), {255, 255, 255}, 3));
+        CHECK(similar(scene.pixel(0.0f, 0.5f * level), {0, 0, 0}, 3));
+    }
+}
+
+/// Compares the image in a portal with the one of a camera at the other side.
+void portals_look_like_openings() {
+    TestScene   scene;
+    const Vec3f position {1.5f, 1.0f, 6.0f};    // of the camera, not in front of the middle
+    const Vec3f exit_position {300.0f, 20.0f, -7.0f};
+    const Vec3f exit_rotation {0.0f, 50.0f, 0.0f};
+    const Vec3f size {3.0f, 2.0f, 1.0f};    // half of the opening
+    const auto  entrance = scene.ecs().spawn(true);
+    const auto  exit     = scene.spawn_with(Transformation(exit_position, exit_rotation));
+    scene.ecs()[entrance].assign<Transformation>();
+    scene.ecs()[entrance].assign<Portal>(exit, Vec2f {2 * size[0], 2 * size[1]});
+    scene.ecs()[entrance].assign<View>(900, 600);
+    auto& opening = make_display(scene, entrance, entrance, Vec3f {0.0f, 0.0f, 0.0f}, size);
+
+    // Quads of all colors in front of the exit, and one behind it that must not be visible
+    const Mat4f in_front = Transformation(exit_position, exit_rotation).global_matrix();
+    const auto  add      = [&](const Vec3f& color, const Vec3f& place, const Vec3f& scale) {
+        scene.add_model(scene.quad(unlit(color)), true, true).add(in_front.matmul(Transformation(place, Vec3f {0.0f, 30.0f, 10.0f}, scale).global_matrix()));
+    };
+    for (int i = 0; i < 24; ++i) {
+        const Vec3f color {float(i % 2), float(i / 2 % 2), i % 4 == 0 ? 1.0f : float(i / 4 % 2)};
+        add(color, Vec3f {float(i % 6) * 2.5f - 6.0f, float(i / 6) * 2.5f - 4.0f, 4.0f + float(i % 5)}, Vec3f {1.0f, 0.8f, 1.0f});
+    }
+    auto& behind = scene.add_model(scene.quad(unlit(Vec3f {1.0f, 0.5f, 0.0f})), true, true);
+    behind.add(in_front.matmul(Transformation(Vec3f {0.0f, 0.0f, -0.5f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {8.0f, 8.0f, 1.0f}).global_matrix()));
+
+    const Vec3f turn {0.0f, 10.0f, 0.0f};
+    scene.camera().set_position(position);
+    scene.camera().set_rotation(turn);
+    scene.render("portal");
+    CHECK(scene.renderer.statistics().view_draw_calls > 0);
+    const auto  through = scene.pixels();
+    const Mat4f camera  = scene.camera().global_matrix();
+
+    // The same camera on the other side, without the quad behind the exit
+    opening.clear();
+    behind.clear();
+    scene.camera().set_from_matrix(in_front.matmul(Transformation(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 180.0f, 0.0f}).global_matrix()).matmul(camera));
+    scene.ecs()[scene.camera_id()].get<PerspectiveCamera>()->set_perspective(60.0f, position[2] - 1.5f, 200.0f);
+    scene.render("portal_direct");
+    const auto& direct = scene.pixels();
+
+    const Mat4f to_world = PerspectiveCamera().projection_matrix().matmul(camera.inverse()).inverse();
+    int         inside    = 0;
+    int         different = 0;
+    for (int y = 0; y < HEIGHT; ++y) {
+        for (int x = 0; x < WIDTH; ++x) {
+            const Vec4f far      = to_world.matmul(Vec4f {(float(x) + 0.5f) / WIDTH * 2 - 1, (float(y) + 0.5f) / HEIGHT * 2 - 1, 1.0f, 1.0f});
+            const Vec3f ray      = Vec3f {far[0], far[1], far[2]} / far[3] - position;
+            const Vec3f hit      = position + ray * (-position[2] / ray[2]);
+            if (std::abs(hit[0]) < size[0] - 0.05f && std::abs(hit[1]) < size[1] - 0.05f) {
+                ++inside;
+                // The image of the view has other pixels, so edges may be off by one.
+                bool found = false;
+                for (int i = 0; i < 9; ++i) {
+                    const auto pixel = static_cast<std::size_t>((y * WIDTH + x) * 3);
+                    const auto other = static_cast<std::size_t>(((y + i / 3 - 1) * WIDTH + x + i % 3 - 1) * 3);
+                    bool       same  = true;
+                    for (std::size_t channel = 0; channel < 3; ++channel) {
+                        same = same && (through[pixel + channel] > 128) == (direct[other + channel] > 128);
+                    }
+                    found = found || same;
+                }
+                different += !found;
+            }
+        }
+    }
+    CHECK(inside > 20000);
+    std::cout << "portal: " << different << " of " << inside << " pixels differ\n";
+    CHECK(different < inside / 100);    // mixed colors on edges
+
+    // From behind there is nothing to see.
+    opening.add(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, size);
+    scene.camera().set_look_at(Vec3f {0.0f, 0.0f, -6.0f}, Vec3f {0.0f, 0.0f, 0.0f});
+    scene.render("portal_behind");
+    CHECK(scene.brightness(0.0f, 0.0f) == 0);
+    CHECK(scene.renderer.statistics().view_draw_calls == 0);
+}
+
 /// The sky is above, the light of the ground comes from below.
 void sky_reflection_needs_no_scene() {
     TestScene   scene;
@@ -634,6 +774,9 @@ int main() {
     check_shadow<PointLight>("shadow_point");
     mirrors_show_the_world_around_them();
     sky_reflection_needs_no_scene();
+    displays_show_what_their_camera_sees();
+    display_sees_itself_one_frame_later();
+    portals_look_like_openings();
     textures_are_upright_and_srgb();
     many_textures_in_one_draw_call_stay_apart();
     wireframe_draws_only_edges();

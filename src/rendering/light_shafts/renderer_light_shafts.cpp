@@ -9,7 +9,8 @@ bool RendererLightShafts::init(const std::filesystem::path& shader_directory) {
 }
 
 void RendererLightShafts::render(FBOData& target) {
-    if (!image_.resize(std::max(target.width() / 2, 1), std::max(target.height() / 2, 1))) {
+    FBOData* image = images_.get(std::max(target.width() / 2, 1), std::max(target.height() / 2, 1));
+    if (!image) {
         return;
     }
     GLState::set_depth_test(false);
@@ -18,7 +19,7 @@ void RendererLightShafts::render(FBOData& target) {
 
     {
         const ProfilerScope scope(profiler_, "Compute");
-        image_.bind();
+        image->bind();
         shader_.start();
         shader_.load_depth(*target.attachment(GL_DEPTH_ATTACHMENT));
         fullscreen_vao_.draw_fullscreen_triangle();
@@ -29,7 +30,7 @@ void RendererLightShafts::render(FBOData& target) {
         target.bind();
         GLState::enable_additive_blending();
         apply_shader_.start();
-        apply_shader_.load_light_shafts(*image_.attachment(GL_COLOR_ATTACHMENT0));
+        apply_shader_.load_light_shafts(*image->attachment(GL_COLOR_ATTACHMENT0));
         fullscreen_vao_.draw_fullscreen_triangle();
         apply_shader_.stop();
     }

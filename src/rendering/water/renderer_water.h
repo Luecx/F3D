@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../gldata/fbo_data.h"
+#include "../../gldata/fbo_pool.h"
 #include "../renderer_scene.h"
 #include "water_shader.h"
 
@@ -26,5 +26,5 @@ class RendererWater : public RendererScene {
     static bool has_visible_water(const RenderScene& scene, const Frustum& frustum);
 
     WaterShader shader_;
-    FBOData     copy_ {FBOData::Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT32F}}};
+    FBOPool     copies_ {FBOData::Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT32F}}};
 };

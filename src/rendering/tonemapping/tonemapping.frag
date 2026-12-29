@@ -20,6 +20,12 @@ void main() {
     vec3 transparent = accumulation.rgb / max(accumulation.a, 1e-4);
     vec3 color       = mix(transparent, opaque, revealage);
 
+#ifdef VIEW
+    // A view that sees itself would keep an invalid pixel forever and spread it.
+    bool invalid = any(isnan(color)) || any(isinf(color));
+    out_color    = vec4(invalid ? vec3(0.0) : color, 1.0);
+#else
     const float GAMMA = 2.2;
     out_color         = vec4(pow(tonemap(color * frame.environment.exposure), vec3(1.0 / GAMMA)), 1.0);
+#endif
 }

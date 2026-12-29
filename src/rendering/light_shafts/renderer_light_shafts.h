@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../gldata/fbo_data.h"
+#include "../../gldata/fbo_pool.h"
 #include "../../gldata/vao_data.h"
 #include "../../profiling/profiler_scope.h"
 #include "light_shafts_apply_shader.h"
@@ -24,5 +24,5 @@ class RendererLightShafts {
     LightShaftsShader      shader_;
     LightShaftsApplyShader apply_shader_;
     VAOData                fullscreen_vao_;
-    FBOData                image_ {FBOData::Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}}};
+    FBOPool                images_ {FBOData::Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}}};
 };

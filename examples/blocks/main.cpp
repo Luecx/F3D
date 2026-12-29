@@ -44,7 +44,9 @@ int main(int argument_count, char** arguments) {
 
     renderer.set_time(12.0);
     renderer.resources().finish_loading();
-    renderer.render_frame();
+    for (int i = 0; i < 12; ++i) {
+        renderer.render_frame();    // every frame adds a level to a display that sees itself
+    }
     if (!save_screenshot(options[1], WIDTH, HEIGHT)) {
         std::cerr << "Cannot write " << options[1] << '\n';
         return 1;

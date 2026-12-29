@@ -37,7 +37,7 @@ void RendererLit::render(const RenderScene& scene, const Frustum& frustum, const
     {
         const ProfilerScope scope(profiler(), "Unlit");
         unlit_shader_.start();
-        draw_group(scene, frustum, ShaderGroup::Unlit);
+        draw_group(scene, frustum, ShaderGroup::Unlit, &unlit_shader_);
     }
     unlit_shader_.stop();
 

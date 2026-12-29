@@ -3,6 +3,7 @@
 #include "../core/window.h"
 #include "../ecs/ecs.h"
 #include "../gldata/fbo_data.h"
+#include "../gldata/fbo_pool.h"
 #include "../gldata/window_fbo_data.h"
 #include "../gpu/frame_data.h"
 #include "../material/material_manager.h"
@@ -11,7 +12,9 @@
 #include "../profiling/profiler.h"
 #include "../profiling/render_statistics.h"
 #include "../resources/resource_manager.h"
+#include "../scene/camera_view.h"
 #include "../scene/environment.h"
+#include "../scene/render_scene.h"
 #include "../scene/scene_collector.h"
 #include "ambient_occlusion/renderer_ambient_occlusion.h"
 #include "antialiasing/renderer_antialiasing.h"
@@ -96,13 +99,30 @@ class RendererMaster {
     }
 
     private:
+    /// What the images of a frame have in common.
+    struct Passes {
+        bool wireframe {false};
+        bool ambient_occlusion {false};
+        bool sky {false};
+    };
+
     bool init_renderers(const std::filesystem::path& shader_directory);
 
     void create_fbos();
 
-    /// Both let the framebuffers share the depth of the main image. Return false if one cannot be created.
-    bool resize_main_fbos(int width, int height);
-    bool resize_ambient_occlusion_fbos(int width, int height);
+    /// Selects the framebuffers with this size. They share the depth of the main image. Returns false if one cannot be created.
+    bool select_fbos(int width, int height);
+
+    /// Draws the image of every view that is visible from the active camera.
+    void render_views(const CameraView& camera, RenderScene& scene, const Passes& passes);
+
+    /// Draws everything that a camera sees into the main and the transparent framebuffer of the selected size.
+    /// Needs the shadow maps and reflections.
+    void render_scene(const CameraView& camera, RenderScene& scene, const Passes& passes);
+
+    /// Draw calls of all images since the last reset, without shadows and reflections.
+    void reset_draw_calls();
+    int  main_draw_calls() const;
 
     /// Adds the frame rate to the texts, once it is known.
     void add_frame_rate();
@@ -117,11 +137,17 @@ class RendererMaster {
     std::unique_ptr<FrameData>                frame_data_;
     std::unique_ptr<Profiler>                 profiler_;
 
+    // The framebuffers below in all sizes that a frame needs: the one of the window and those of the views.
+    std::unique_ptr<FBOPool>                  normal_fbos_;
+    std::unique_ptr<FBOPool>                  ao_fbos_;
+    std::unique_ptr<FBOPool>                  main_fbos_;
+    std::unique_ptr<FBOPool>                  transparent_fbos_;
+
     // What the renderers draw into, in the order of a frame. Images that only one renderer needs belong to that one.
-    std::unique_ptr<FBOData>                  normal_fbo_;         ///< Normals and the depth of the main image.
-    std::unique_ptr<FBOData>                  ao_fbo_;             ///< Ambient occlusion.
-    std::unique_ptr<FBOData>                  main_fbo_;           ///< Linear HDR colors and depth.
-    std::unique_ptr<FBOData>                  transparent_fbo_;    ///< Accumulation, revealage and the depth of the main image.
+    FBOData*                                  normal_fbo_ {nullptr};         ///< Normals and the depth of the main image.
+    FBOData*                                  ao_fbo_ {nullptr};             ///< Ambient occlusion.
+    FBOData*                                  main_fbo_ {nullptr};           ///< Linear HDR colors and depth.
+    FBOData*                                  transparent_fbo_ {nullptr};    ///< Accumulation, revealage and the depth of the main image.
     std::unique_ptr<FBOData>                  final_fbo_;          ///< The finished image before the antialiasing.
     std::unique_ptr<WindowFBOData>            window_fbo_;
 
@@ -135,6 +161,7 @@ class RendererMaster {
     std::unique_ptr<RendererLightShafts>      renderer_light_shafts_;
     std::unique_ptr<RendererTransparent>      renderer_transparent_;
     std::unique_ptr<RendererTonemapping>      renderer_tonemapping_;
+    std::unique_ptr<RendererTonemapping>      renderer_view_tonemapping_;    ///< Finishes the images of views.
     std::unique_ptr<RendererAntialiasing>     renderer_antialiasing_;
     std::unique_ptr<RendererText>             renderer_text_;
     ecs::ECS                                  ecs_;

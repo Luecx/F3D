@@ -8,8 +8,13 @@
 #include "lighting/directional_light.h"
 #include "lighting/reflection.h"
 #include "material/pbr_material.h"
+#include "material/unlit_material.h"
 #include "material/water_material.h"
+#include "math/compose_transform.h"
 #include "math/transformation.h"
+#include "views/display.h"
+#include "views/portal.h"
+#include "views/view.h"
 
 #include <memory>
 
@@ -22,6 +27,8 @@ void BlockScene::create() {
     create_materials();
     create_shapes();
     create_polished_body();
+    create_display();
+    create_portals();
 }
 
 ecs::EntityID BlockScene::create_camera(const Vec3f& position, const Vec3f& rotation) {
@@ -143,6 +150,69 @@ void BlockScene::create_polished_body() {
     auto* reflection         = renderer_.ecs()[body].get<Reflection>();
     reflection->resolution   = 512;
     reflection->follows_time = true;
+}
+
+void BlockScene::create_display() {
+    add_block(Paint::Metal, {-31.0f, 3.0f, -10.0f}, {12.0f, 1.0f, 12.0f});
+    add_block(Paint::Orange, {-29.0f, 4.0f, -5.0f}, {1.0f, 1.0f, 1.0f});
+    add_block(Paint::Teal, {-22.0f, 4.0f, -6.0f}, {1.0f, 2.0f, 1.0f});
+
+    auto&       ecs = renderer_.ecs();
+    const Vec3f screen {-25.0f, 7.0f, -9.0f};
+    const Vec3f eye {-21.5f, 8.0f, 1.5f};
+    const auto  camera = ecs.spawn(true);
+    ecs[camera].assign<Transformation>(Transformation::look_at(eye, screen + Vec3f {0.4f, -0.4f, 0.0f}));
+    ecs[camera].assign<PerspectiveCamera>();
+    ecs[camera].get<PerspectiveCamera>()->set_perspective(50.0f, 0.1f, 3000.0f);
+    ecs[camera].assign<View>(1024, 576);
+
+    const auto display = add_panel(Paint::Metal, screen, 0.0f, {8.0f, 4.5f});
+    ecs[display].assign<Display>(camera);
+}
+
+void BlockScene::create_portals() {
+    add_block(Paint::Metal, {20.0f, 3.0f, -3.0f}, {10.0f, 1.0f, 6.0f});
+    add_block(Paint::Orange, {24.0f, 4.0f, -2.0f}, {1.0f, 1.0f, 1.0f});
+    add_block(Paint::Teal, {26.0f, 4.0f, 1.0f}, {1.0f, 1.0f, 1.0f});
+
+    auto&       ecs = renderer_.ecs();
+    const Vec2f size {3.0f, 4.0f};
+    const Vec3f positions[] = {{21.0f, 6.5f, 0.0f}, {29.0f, 6.5f, 0.0f}};
+    const float yaws[]      = {90.0f, -90.0f};
+    const ecs::EntityID portals[] = {add_panel(Paint::Orange, positions[0], yaws[0], size), add_panel(Paint::Teal, positions[1], yaws[1], size)};
+    for (int i = 0; i < 2; ++i) {
+        auto& portal = ecs[portals[i]];
+        portal.assign<Transformation>(positions[i], Vec3f {0.0f, yaws[i], 0.0f});
+        portal.assign<Portal>(portals[1 - i], size);
+        portal.assign<View>(768, 1024);
+        portal.assign<Display>(portals[i]);
+    }
+}
+
+ecs::EntityID BlockScene::add_panel(Paint paint, const Vec3f& position, float yaw, const Vec2f& size) {
+    constexpr float WIDTH = 0.5f;    // of the frame
+    const Vec3f     rotation {0.0f, yaw, 0.0f};
+    const Mat4f     transform = compose_transform(position, rotation, Vec3f {1.0f, 1.0f, 1.0f});
+    const auto      add_part  = [&](const Vec3f& corner, const Vec3f& part_size) {
+        const Vec4f world = transform.matmul(Vec4f {corner[0], corner[1], corner[2], 1.0f});
+        add_block(paint, Vec3f {world[0], world[1], world[2]}, part_size, rotation);
+    };
+    const float x = size[0] / 2;
+    const float y = size[1] / 2;
+    add_part({-x - WIDTH, -y - WIDTH, -0.4f}, {WIDTH, size[1] + 2 * WIDTH, 0.5f});
+    add_part({x, -y - WIDTH, -0.4f}, {WIDTH, size[1] + 2 * WIDTH, 0.5f});
+    add_part({-x, -y - WIDTH, -0.4f}, {size[0], WIDTH, 0.5f});
+    add_part({-x, y, -0.4f}, {size[0], WIDTH, 0.5f});
+    add_part({-x, -y, -0.4f}, {size[0], size[1], 0.35f});    // the back
+
+    auto&      resources = renderer_.resources();
+    auto&      ecs       = renderer_.ecs();
+    const auto material  = resources.add_material("image", std::make_unique<UnlitMaterial>());
+    const auto id        = ecs.spawn(true);
+    ecs[id].assign<ModelComponent>(resources.get_model(resources.add_mesh("Panel", create_panel(size)), {{"Image", material}}), false);
+    ecs[id].assign<Instances>();
+    ecs[id].get<Instances>()->add(position, rotation);
+    return id;
 }
 
 ResourceHandle<MaterialData> BlockScene::paint_material(const std::string& name, float metallic, float roughness, const std::string& normal_map) {

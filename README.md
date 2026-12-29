@@ -8,6 +8,7 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 - Shadows for directional, spot and point lights, order-independent transparency, tonemapping
 - Sky with clouds, fog, light shafts, water with reflections and refraction, ambient occlusion, antialiasing
 - Reflections of the sky or the whole surroundings on any shape, see `Reflection`
+- Cameras whose image appears inside the scene and portals, both may see themselves, see `View`, `Display` and `Portal`
 - Text in the window with `RendererMaster::draw_text()`
 
 ## Build
@@ -19,6 +20,7 @@ GLFW is downloaded if it is not installed. Works with GCC on Linux and MinGW on 
 cmake -S . -B build
 cmake --build build -j
 ./build/F3D                                   # example, see src/main.cpp
+./build/examples/blocks/F3D_Blocks            # blocks above the sea with a display and portals, see examples/blocks
 ./build/examples/forest/F3D_Forest            # forest with a river, see examples/forest
 ./build/examples/race/F3D_Race                # racing game with one track, see examples/race
 ctest --test-dir build --output-on-failure
@@ -67,7 +69,7 @@ Each layer only knows the ones below it.
 | --- | --- |
 | `rendering` | `RendererMaster` and one folder per renderer with its shaders |
 | `scene`, `gpu`, `profiling` | What is drawn in a frame, its layout on the GPU and what it costs |
-| `components`, `lighting`, `camera` | ECS components |
+| `components`, `lighting`, `camera`, `views` | ECS components |
 | `resources`, `material` | Loading and sharing of files, materials and their GPU buffers |
 | `gldata` | Owns all OpenGL objects, the only place that calls `gl*` |
 | `ecs`, `math`, `logging`, `core` | Foundation |

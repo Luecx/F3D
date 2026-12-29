@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../gldata/fbo_data.h"
+#include "../../gldata/fbo_pool.h"
 #include "../../gldata/vao_data.h"
 #include "../../profiling/profiler_scope.h"
 #include "ambient_occlusion_blur_shader.h"
@@ -25,5 +25,5 @@ class RendererAmbientOcclusion {
     AmbientOcclusionShader     shader_;
     AmbientOcclusionBlurShader blur_shader_;
     VAOData                    fullscreen_vao_;
-    FBOData                    noisy_image_ {FBOData::Formats {{GL_COLOR_ATTACHMENT0, GL_RG32F}}};
+    FBOPool                    noisy_images_ {FBOData::Formats {{GL_COLOR_ATTACHMENT0, GL_RG32F}}};
 };

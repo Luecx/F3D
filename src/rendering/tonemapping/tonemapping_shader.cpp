@@ -2,7 +2,10 @@
 
 #include "../common/frame_defines.h"
 
-bool TonemappingShader::init(const std::filesystem::path& shader_directory) {
+bool TonemappingShader::init(const std::filesystem::path& shader_directory, bool for_view) {
+    if (for_view) {
+        define("VIEW", 1);
+    }
     define_frame_limits(*this);
     vertex_file((shader_directory / "common/fullscreen.vert").string());
     fragment_file((shader_directory / "tonemapping/tonemapping.frag").string());

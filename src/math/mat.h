@@ -439,6 +439,10 @@ class Matrix {
     template<int R = ROWS, int C = COLS>
     typename std::enable_if<R == 4 && C == 4, Matrix<TYPE, ROWS, COLS>>::type view_perspective(TYPE fov, TYPE aspectRatio, TYPE near, TYPE far);
 
+    /// Perspective through any rectangle on the near plane, the camera does not have to be in front of its middle.
+    template<int R = ROWS, int C = COLS>
+    typename std::enable_if<R == 4 && C == 4, Matrix<TYPE, ROWS, COLS>>::type view_frustum(TYPE left, TYPE right, TYPE bottom, TYPE top, TYPE near, TYPE far);
+
     template<int R = ROWS, int C = COLS>
     typename std::enable_if<R == 4 && C == 4, Matrix<TYPE, ROWS, COLS>>::type
         view_look_at(const Matrix<TYPE, 3, 1>& eye, const Matrix<TYPE, 3, 1>& center, const Matrix<TYPE, 3, 1>& up);

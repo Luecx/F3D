@@ -13,7 +13,8 @@
  */
 class RendererTonemapping {
     public:
-    bool init(const std::filesystem::path& shader_directory);
+    /// @param for_view See TonemappingShader::init().
+    bool init(const std::filesystem::path& shader_directory, bool for_view = false);
 
     /// @param transparent The images of the RendererTransparent.
     /// @param target May have a different size.

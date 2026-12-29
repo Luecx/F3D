@@ -7,7 +7,8 @@ bool RendererAmbientOcclusion::init(const std::filesystem::path& shader_director
 }
 
 void RendererAmbientOcclusion::render(const FBOData& normals, FBOData& target) {
-    if (!noisy_image_.resize(target.width(), target.height())) {
+    FBOData* noisy_image = noisy_images_.get(target.width(), target.height());
+    if (!noisy_image) {
         target.clear_color(0, 1.0f, 1.0f, 1.0f, 1.0f);    // nothing is hidden
         return;
     }
@@ -17,7 +18,7 @@ void RendererAmbientOcclusion::render(const FBOData& normals, FBOData& target) {
 
     {
         const ProfilerScope scope(profiler_, "Compute");
-        noisy_image_.bind();
+        noisy_image->bind();
         shader_.start();
         shader_.load_scene(*normals.attachment(GL_DEPTH_ATTACHMENT), *normals.attachment(GL_COLOR_ATTACHMENT0));
         fullscreen_vao_.draw_fullscreen_triangle();
@@ -27,7 +28,7 @@ void RendererAmbientOcclusion::render(const FBOData& normals, FBOData& target) {
         const ProfilerScope scope(profiler_, "Blur");
         target.bind();
         blur_shader_.start();
-        blur_shader_.load_visibility(*noisy_image_.attachment(GL_COLOR_ATTACHMENT0));
+        blur_shader_.load_visibility(*noisy_image->attachment(GL_COLOR_ATTACHMENT0));
         fullscreen_vao_.draw_fullscreen_triangle();
         blur_shader_.stop();
     }

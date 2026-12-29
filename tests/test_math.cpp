@@ -4,6 +4,8 @@
 #include "math/compose_transform.h"
 #include "math/frustum.h"
 #include "math/transformation.h"
+#include "scene/camera_view.h"
+#include "views/portal.h"
 
 namespace {
 
@@ -75,6 +77,29 @@ void views_along_an_axis_can_be_inverted() {
     CHECK(exact);
 }
 
+/// Whoever stands to the right of the entrance looks from the other side at the exit. The opening fills the image.
+void portal_cameras_look_through_the_exit() {
+    ecs::ECS   scene;
+    const auto entrance = scene.spawn(true);
+    const auto exit     = scene.spawn(true);
+    scene[entrance].assign<Transformation>();
+    scene[exit].assign<Transformation>(Vec3f {100.0f, 0.0f, 0.0f}, Vec3f {0.0f, 90.0f, 0.0f});    // its front faces along x
+    CHECK(!CameraView::through_portal(scene, entrance, Vec3f {0.0f, 0.0f, 5.0f}));
+    scene[entrance].assign<Portal>(exit, Vec2f {2.0f, 4.0f});
+    const auto view = CameraView::through_portal(scene, entrance, Vec3f {1.0f, 3.0f, 5.0f});
+    CHECK(view.has_value());
+    if (!view) {
+        return;
+    }
+    CHECK(near(view->position, Vec3f {95.0f, 3.0f, 1.0f}));
+    const auto on_screen = [&](const Vec3f& point) {
+        const Vec4f clip = view->view_projection.matmul(Vec4f {point[0], point[1], point[2], 1.0f});
+        return Vec3f {clip[0], clip[1], clip[2]} / clip[3];
+    };
+    CHECK(near(on_screen(Vec3f {100.0f, -2.0f, -1.0f}), Vec3f {-1.0f, -1.0f, -1.0f}));
+    CHECK(near(on_screen(Vec3f {100.0f, 2.0f, 1.0f}), Vec3f {1.0f, 1.0f, -1.0f}));
+}
+
 }    // namespace
 
 int main() {
@@ -83,5 +108,6 @@ int main() {
     boxes_are_transformed();
     frustum_skips_what_is_outside();
     views_along_an_axis_can_be_inverted();
+    portal_cameras_look_through_the_exit();
     return check::result();
 }
