@@ -1,0 +1,24 @@
+#pragma once
+
+#include "math/mat.h"
+#include "resources/mesh_geometry.h"
+
+// Simple shapes with round edges and the material slot "Block". The uv coordinates are lengths in meters, so the lines of the test
+// texture have the same size on every shape. The origin is the corner with the smallest coordinates.
+
+MeshGeometry create_block(const Vec3f& size);
+
+/// Rises towards positive x. Below the slope lies a block with the height @p base.
+MeshGeometry create_ramp(float length, float rise, float width, float base);
+
+/// Steps that rise towards positive x, each as long as it is high.
+MeshGeometry create_stairs(int steps, float step_size, float width, float base);
+
+/// A block with a round opening along z. @p side is the width of the two feet.
+MeshGeometry create_arch(const Vec3f& size, float side);
+
+/// A round column along the z axis. The origin is the center of its end.
+MeshGeometry create_column(float height);
+
+/// Flat water at height 0 around the origin.
+MeshGeometry create_sea(float extent);

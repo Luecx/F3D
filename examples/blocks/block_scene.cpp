@@ -1,0 +1,165 @@
+#include "block_scene.h"
+
+#include "block_shapes.h"
+#include "camera/camera_controller.h"
+#include "camera/perspective_camera.h"
+#include "components/instances.h"
+#include "components/model_component.h"
+#include "lighting/directional_light.h"
+#include "material/pbr_material.h"
+#include "material/water_material.h"
+#include "math/transformation.h"
+
+#include <memory>
+
+BlockScene::BlockScene(RendererMaster& renderer)
+    : renderer_(renderer) {}
+
+void BlockScene::create() {
+    create_light();
+    create_sea_surface();
+    create_materials();
+    create_shapes();
+}
+
+ecs::EntityID BlockScene::create_camera(const Vec3f& position, const Vec3f& rotation) {
+    auto&      ecs = renderer_.ecs();
+    const auto id  = ecs.spawn(true);
+    ecs[id].assign<Transformation>(position, rotation);
+    ecs[id].assign<PerspectiveCamera>();
+    ecs[id].get<PerspectiveCamera>()->set_perspective(50.0f, 0.1f, 3000.0f);
+    ecs[id].assign<CameraController>();
+    ecs[id].get<CameraController>()->move_speed = 10.0f;
+    renderer_.set_active_camera(id);
+    return id;
+}
+
+void BlockScene::create_light() {
+    auto&       ecs    = renderer_.ecs();
+    const auto  id     = ecs.spawn(true);
+    const Vec3f focus  = Vec3f {0.0f, 4.0f, -6.0f};
+    const Vec3f to_sun = Vec3f {-0.55f, 0.85f, 0.50f}.normalised();
+    ecs[id].assign<Transformation>(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f});
+    ecs[id].get<Transformation>()->set_look_at(focus + to_sun * 60.0f, focus);
+    ecs[id].assign<DirectionalLight>();
+    auto* sun              = ecs[id].get<DirectionalLight>();
+    sun->color             = Vec3f {1.0f, 0.94f, 0.84f};
+    sun->intensity         = 4.4f;
+    sun->shadow_extent     = 30.0f;
+    sun->shadow_distance   = 120.0f;
+    sun->shadow_resolution = 4096;
+    sun->shadow_bias       = 0.0006f;
+
+    Environment environment;
+    environment.sky_visible              = true;
+    environment.zenith_color             = Vec3f {0.16f, 0.36f, 0.78f};
+    environment.horizon_color            = Vec3f {0.62f, 0.77f, 0.92f};
+    environment.cloud_cover              = 0.35f;
+    environment.ambient_sky              = Vec3f {0.40f, 0.48f, 0.60f};
+    environment.ambient_ground           = Vec3f {0.15f, 0.25f, 0.31f};    // light that comes back from the water
+    environment.fog_density              = 0.0012f;
+    environment.fog_falloff              = 0.02f;
+    environment.ambient_occlusion        = 1.0f;
+    environment.ambient_occlusion_radius = 1.2f;
+    renderer_.set_environment(environment);
+}
+
+void BlockScene::create_sea_surface() {
+    auto water = std::make_unique<WaterMaterial>();
+    water->set_absorption(Vec3f {0.40f, 0.12f, 0.09f});
+    water->set_scatter_color(Vec3f {0.010f, 0.075f, 0.105f});
+    water->set_wave_strength(0.075f);
+    water->set_wave_length(3.2f);
+    water->set_flow_speed(0.6f);
+    water->set_foam(0.0f);
+
+    auto&      resources = renderer_.resources();
+    auto&      ecs       = renderer_.ecs();
+    const auto material  = resources.add_material("Water", std::move(water));
+    const auto id        = ecs.spawn(true);
+    ecs[id].assign<ModelComponent>(resources.get_model(resources.add_mesh("Sea", create_sea(2500.0f)), {{"Water", material}}), false);
+    ecs[id].assign<Instances>();
+    ecs[id].get<Instances>()->add(Vec3f {0.0f, 0.0f, 0.0f});
+}
+
+void BlockScene::create_materials() {
+    paints_[Paint::Metal]  = paint_material("metal", 1.0f, 0.32f);
+    paints_[Paint::Orange] = paint_material("orange", 0.0f, 0.28f, "plastic_normal");
+    paints_[Paint::Teal]   = paint_material("teal", 0.0f, 0.28f, "plastic_normal");
+}
+
+void BlockScene::create_shapes() {
+    // Platform in the middle, its top is at height 4
+    add_block(Paint::Metal, {-6.0f, 3.0f, -5.0f}, {12.0f, 1.0f, 10.0f});
+    add_block(Paint::Orange, {-5.0f, 4.0f, -4.0f}, {2.0f, 2.0f, 2.0f});
+    add_block(Paint::Teal, {-5.0f, 6.0f, -4.0f}, {1.0f, 1.0f, 1.0f});
+    add_block(Paint::Orange, {-4.0f, 4.0f, 2.0f}, {1.0f, 1.0f, 1.0f});
+    add_block(Paint::Orange, {3.0f, 4.0f, 3.0f}, {2.0f, 1.0f, 1.0f});
+    place(add_shape("Arch", create_arch({6.0f, 4.0f, 2.0f}, 1.0f), Paint::Teal), {-1.0f, 4.0f, -4.0f});
+
+    // Ramp to the right. 4 m long and 3 m high makes a slope of exactly 5 m, so its lines end at the edge.
+    place(add_shape("Ramp", create_ramp(4.0f, 3.0f, 3.0f, 1.0f), Paint::Orange), {6.0f, 3.0f, -1.0f});
+    add_block(Paint::Metal, {10.0f, 6.0f, -4.0f}, {6.0f, 1.0f, 6.0f});
+    const auto column = add_shape("Column", create_column(3.0f), Paint::Metal);
+    place(column, {11.0f, 7.0f, -3.0f}, {-90.0f, 0.0f, 0.0f});
+    place(column, {15.0f, 7.0f, -3.0f}, {-90.0f, 0.0f, 0.0f});
+    add_block(Paint::Teal, {10.0f, 10.0f, -4.0f}, {6.0f, 1.0f, 2.0f});
+
+    // Stairs to the left, turned around because they rise towards positive x
+    place(add_shape("Stairs", create_stairs(6, 0.5f, 3.0f, 1.0f), Paint::Orange), {-6.0f, 3.0f, 2.0f}, {0.0f, 180.0f, 0.0f});
+    add_block(Paint::Metal, {-14.0f, 6.0f, -4.0f}, {5.0f, 1.0f, 7.0f});
+    add_block(Paint::Teal, {-14.0f, 7.0f, -4.0f}, {2.0f, 4.0f, 2.0f});
+    add_block(Paint::Teal, {-12.0f, 7.0f, -4.0f}, {2.0f, 2.0f, 2.0f});
+    add_block(Paint::Orange, {-13.0f, 7.0f, 1.0f}, {1.0f, 1.0f, 1.0f});
+
+    // Single plates that lead to a tower at the back
+    add_block(Paint::Orange, {1.0f, 4.0f, -9.0f}, {2.0f, 1.0f, 2.0f});
+    add_block(Paint::Orange, {-1.0f, 5.0f, -12.0f}, {2.0f, 1.0f, 2.0f});
+    add_block(Paint::Orange, {1.0f, 6.0f, -15.0f}, {2.0f, 1.0f, 2.0f});
+    add_block(Paint::Metal, {-4.0f, 6.0f, -23.0f}, {9.0f, 1.0f, 7.0f});
+    add_block(Paint::Teal, {-3.0f, 7.0f, -22.0f}, {3.0f, 7.0f, 3.0f});
+    add_block(Paint::Orange, {2.0f, 7.0f, -21.0f}, {2.0f, 2.0f, 2.0f});
+
+    // Loose blocks close to the water
+    add_block(Paint::Metal, {-10.0f, 1.0f, 6.0f}, {3.0f, 1.0f, 3.0f});
+    add_block(Paint::Teal, {8.0f, 1.0f, 5.0f}, {2.0f, 2.0f, 2.0f}, {18.0f, 32.0f, 12.0f});
+    add_block(Paint::Orange, {12.0f, 2.0f, 7.0f}, {1.0f, 1.0f, 1.0f}, {-24.0f, 50.0f, 20.0f});
+    add_block(Paint::Orange, {-15.0f, 2.0f, 6.0f}, {1.0f, 1.0f, 1.0f}, {30.0f, 15.0f, -22.0f});
+    add_block(Paint::Metal, {16.0f, 3.0f, -14.0f}, {4.0f, 4.0f, 4.0f}, {14.0f, 25.0f, -10.0f});
+}
+
+ResourceHandle<MaterialData> BlockScene::paint_material(const std::string& name, float metallic, float roughness, const std::string& normal_map) {
+    auto&          resources = renderer_.resources();
+    ColorComponent color;
+    color.set_texture(resources.get_texture("blocks/" + name + ".png", ColorSpace::Srgb));
+    auto material = std::make_unique<PbrMaterial>();
+    material->set_base_color(color);
+    material->set_roughness(FloatComponent(roughness));
+    material->set_metallic(FloatComponent(metallic));
+    if (!normal_map.empty()) {
+        material->set_normal_map(resources.get_texture("blocks/" + normal_map + ".png", ColorSpace::Linear));
+    }
+    return resources.add_material(name, std::move(material));
+}
+
+ecs::EntityID BlockScene::add_shape(const std::string& name, MeshGeometry geometry, Paint paint) {
+    auto&      resources = renderer_.resources();
+    auto&      ecs       = renderer_.ecs();
+    const auto id        = ecs.spawn(true);
+    ecs[id].assign<ModelComponent>(resources.get_model(resources.add_mesh(name, std::move(geometry)), {{"Block", paints_.at(paint)}}));
+    ecs[id].assign<Instances>();
+    return id;
+}
+
+void BlockScene::place(ecs::EntityID shape, const Vec3f& position, const Vec3f& rotation) {
+    renderer_.ecs()[shape].get<Instances>()->add(position, rotation);
+}
+
+void BlockScene::add_block(Paint paint, const Vec3f& position, const Vec3f& size, const Vec3f& rotation) {
+    const auto key = std::make_pair(paint, std::array<float, 3> {size[0], size[1], size[2]});
+    auto       it  = blocks_.find(key);
+    if (it == blocks_.end()) {
+        it = blocks_.emplace(key, add_shape("Block", create_block(size), paint)).first;
+    }
+    place(it->second, position, rotation);
+}
