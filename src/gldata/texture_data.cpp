@@ -88,6 +88,10 @@ void TextureData::unbind() const {
     glBindTexture(static_cast<GLenum>(specification_.type), 0);
 }
 
+void TextureData::update_mipmaps() const {
+    glGenerateTextureMipmap(id());
+}
+
 std::uint64_t TextureData::handle() const {
     if (handle_ == 0 && valid()) {
         handle_ = glGetTextureHandleARB(id());

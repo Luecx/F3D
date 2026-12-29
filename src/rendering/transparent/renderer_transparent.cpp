@@ -16,7 +16,7 @@ void RendererTransparent::render(const RenderScene& scene, const Frustum& frustu
     GLState::enable_oit_blending();
 
     shader_.start();
-    draw_group(scene, frustum, ShaderGroup::Transparent);
+    draw_group(scene, frustum, ShaderGroup::Transparent, &shader_);
     shader_.stop();
 
     GLState::disable_blending();

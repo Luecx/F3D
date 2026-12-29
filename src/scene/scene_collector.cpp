@@ -29,6 +29,10 @@ RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& camera) {
         }
         item.casts_shadows = component.casts_shadows;
         item.double_sided  = component.double_sided;
+        if (auto* reflection = entity.get<Reflection>()) {
+            reflection->update();
+            item.reflection = reflection;
+        }
         scene.items.push_back(item);
     }
     scene.directional_lights = collect_lights<DirectionalLight>(ecs, config::MAX_DIRECTIONAL_LIGHTS);

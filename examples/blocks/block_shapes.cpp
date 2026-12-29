@@ -158,6 +158,24 @@ MeshGeometry extrude(const std::vector<Vec2f>& polygon, float width, float uv_st
     return builder.finish();
 }
 
+/// Slope of light, irregular bumps in space: waves in different directions on top of each other.
+Vec3f bump_slope(const Vec3f& position) {
+    constexpr int   WAVES = 12;
+    constexpr float SLOPE = 0.016f;
+    Vec3f           slope {0.0f, 0.0f, 0.0f};
+    for (int i = 0; i < WAVES; ++i) {
+        // Directions that are spread evenly over a ball
+        const float number     = static_cast<float>(i);
+        const float height     = 1.0f - (2.0f * number + 1.0f) / WAVES;
+        const float around     = 2.39996f * number;
+        const float flat       = std::sqrt(1.0f - height * height);
+        const Vec3f direction {flat * std::cos(around), height, flat * std::sin(around)};
+        const float wavelength = 0.45f + 0.06f * static_cast<float>(i * 5 % WAVES);
+        slope += direction * (SLOPE * std::cos(2.0f * PI / wavelength * direction.dot(position) + 1.7f * number));
+    }
+    return slope;
+}
+
 }    // namespace
 
 MeshGeometry create_block(const Vec3f& size) {
@@ -202,6 +220,47 @@ MeshGeometry create_column(float height) {
         polygon.push_back({radius * std::cos(angle), radius * std::sin(angle)});
     }
     return extrude(polygon, height);
+}
+
+MeshGeometry create_body(const Vec3f& size) {
+    constexpr int   STEPS = 96;      // per side of the cube
+    constexpr float POWER = 3.4f;    // 2 is a ball, larger numbers come closer to a cube
+    const auto      power = [](float x, float exponent) { return std::copysign(std::pow(std::abs(x), exponent), x); };
+
+    MeshBuilder builder;
+    builder.set_slot("Block");
+    for (int side = 0; side < 6; ++side) {
+        const int   axis = side / 2;
+        const float sign = side % 2 == 0 ? 1.0f : -1.0f;
+        const int   u    = (axis + 1) % 3;
+        const int   v    = (axis + 2) % 3;
+        std::vector<std::uint32_t> vertices;
+        for (int i = 0; i <= STEPS; ++i) {
+            for (int j = 0; j <= STEPS; ++j) {
+                // Even steps of the angle, so that the vertices do not crowd in the corners
+                Vec3f cube;
+                cube[axis] = sign;
+                cube[u]    = std::tan((static_cast<float>(i) / STEPS - 0.5f) * PI / 2) * sign;
+                cube[v]    = std::tan((static_cast<float>(j) / STEPS - 0.5f) * PI / 2);
+                const float length = std::pow(std::pow(std::abs(cube[0]), POWER) + std::pow(std::abs(cube[1]), POWER) + std::pow(std::abs(cube[2]), POWER), 1.0f / POWER);
+                Vec3f       position;
+                Vec3f       normal;
+                for (int k = 0; k < 3; ++k) {
+                    const float unit = cube[k] / length;
+                    position[k]      = unit * size[k] / 2;
+                    normal[k]        = power(unit, POWER - 1.0f) / size[k];
+                }
+                vertices.push_back(builder.add_vertex(position, (normal.normalised() - bump_slope(position)).normalised(), Vec2f {position[u], position[v]}));
+            }
+        }
+        for (int i = 0; i < STEPS; ++i) {
+            for (int j = 0; j < STEPS; ++j) {
+                const auto at = [&](int x, int y) { return vertices[static_cast<std::size_t>(x * (STEPS + 1) + y)]; };
+                builder.add_quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+            }
+        }
+    }
+    return builder.finish();
 }
 
 MeshGeometry create_sea(float extent) {

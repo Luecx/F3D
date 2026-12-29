@@ -16,7 +16,8 @@ class RendererWater : public RendererScene {
     public:
     using RendererScene::RendererScene;
 
-    bool init(const std::filesystem::path& shader_directory);
+    /// @param for_reflection See WaterShader::init().
+    bool init(const std::filesystem::path& shader_directory, bool for_reflection = false);
 
     /// @param target The image with all opaque parts and the sky.
     void render(const RenderScene& scene, const Frustum& frustum, FBOData& target);

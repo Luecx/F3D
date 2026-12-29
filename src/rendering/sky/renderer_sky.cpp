@@ -2,8 +2,8 @@
 
 #include "../../gldata/gl_state.h"
 
-bool RendererSky::init(const std::filesystem::path& shader_directory) {
-    return shader_.init(shader_directory);
+bool RendererSky::init(const std::filesystem::path& shader_directory, bool for_reflection) {
+    return shader_.init(shader_directory, for_reflection);
 }
 
 void RendererSky::render(FBOData& target) {

@@ -30,5 +30,6 @@ bool GLContext::load(ProcLoader loader) {
         logging::log(logging::RENDER, logging::ERROR, "GL_ARB_bindless_texture is required but not supported by " + gl_string(GL_RENDERER));
         return false;
     }
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);    // no visible edges between the faces
     return true;
 }

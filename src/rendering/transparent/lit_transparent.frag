@@ -15,6 +15,6 @@ void main() {
 
     // The weight has to be in color and alpha, the composite pass divides one by the other.
     float weight     = max(alpha, 0.01) * 8.0 + 0.01;
-    out_accumulation = vec4(apply_fog(evaluate_lit_color(surface), v_world_position) * alpha, alpha) * weight;
+    out_accumulation = vec4(apply_fog(evaluate_pbr_color(surface), v_world_position) * alpha, alpha) * weight;
     out_revealage    = alpha;
 }

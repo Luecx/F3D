@@ -19,12 +19,15 @@ class BlockScene {
     ecs::EntityID create_camera(const Vec3f& position, const Vec3f& rotation);
 
     private:
-    enum class Paint { Metal, Orange, Teal };
+    enum class Paint { Metal, Orange, Teal, Polished };
 
     void                         create_light();
     void                         create_sea_surface();
     void                         create_materials();
     void                         create_shapes();
+
+    /// A body of polished metal that mirrors everything around it.
+    void                         create_polished_body();
 
     ResourceHandle<MaterialData> paint_material(const std::string& name, float metallic, float roughness, const std::string& normal_map = {});
 

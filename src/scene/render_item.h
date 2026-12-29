@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../components/instances.h"
+#include "../lighting/reflection.h"
 #include "../math/bounding_box.h"
 #include "../resources/model_data.h"
 
@@ -15,4 +16,6 @@ struct RenderItem {
     bool                  in_range {true};    ///< Whether the camera is at the right distance. Shadows ignore it.
     bool                  casts_shadows {true};
     bool                  double_sided {false};
+    const Reflection*     reflection {nullptr};
+    const ReflectionMap*  reflection_map {nullptr};    ///< What it mirrors, set by the RendererReflection.
 };

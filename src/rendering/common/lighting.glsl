@@ -122,10 +122,9 @@ vec3 ambient_light(Surface surface) {
     return color * surface.occlusion;
 }
 
-// Linear HDR color. Tonemapping follows after the transparent pass.
-vec3 evaluate_lit_color(Surface surface) {
+// Adds what the surface reflects of all lights to a color.
+vec3 add_lights(Surface surface, vec3 color) {
     bool translucent = is_translucent(surface);
-    vec3 color       = ambient_light(surface) + surface.emission;
 
     for (int i = 0; i < frame.directional_light_count; ++i) {
         DirectionalLight light = frame.directional_lights[i];
@@ -166,6 +165,11 @@ vec3 evaluate_lit_color(Surface surface) {
         color += receive_light(surface, l, light.color * light.intensity * falloff * falloff * lit, translucent);
     }
     return color;
+}
+
+// Linear HDR color. Tonemapping follows after the transparent pass.
+vec3 evaluate_lit_color(Surface surface) {
+    return add_lights(surface, ambient_light(surface) + surface.emission);
 }
 
 // How much light is left after the way through the fog. The fog gets thinner with the height.

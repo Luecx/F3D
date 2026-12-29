@@ -22,7 +22,7 @@ void RendererLit::render(const RenderScene& scene, const Frustum& frustum, const
     {
         const ProfilerScope scope(profiler(), "PBR");
         lit_shader_.start();
-        draw_group(scene, frustum, ShaderGroup::OpaquePbr);
+        draw_group(scene, frustum, ShaderGroup::OpaquePbr, &lit_shader_);
     }
     {
         const ProfilerScope scope(profiler(), "Foliage");

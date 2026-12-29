@@ -6,6 +6,7 @@
 #include "gldata/window_fbo_data.h"
 #include "lighting/directional_light.h"
 #include "lighting/point_light.h"
+#include "lighting/reflection.h"
 #include "lighting/spot_light.h"
 #include "material/pbr_material.h"
 #include "material/unlit_material.h"
@@ -283,16 +284,8 @@ bool cube_maps_are_broken() {
 void check_cube_map(const PointLight& light) {
     const int          size = light.shadow_map()->resolution();
     std::vector<float> depth(static_cast<std::size_t>(size * size));
-    GLuint             texture = 0;
-    for (GLuint id = 1; id < 1000 && texture == 0; ++id) {
-        GLint target = 0;
-        if (glIsTexture(id)) {
-            glGetTextureParameteriv(id, GL_TEXTURE_TARGET, &target);
-        }
-        texture = target == GL_TEXTURE_CUBE_MAP ? id : 0;
-    }
     constexpr int NEGATIVE_Z = 5;
-    glGetTextureSubImage(texture, 0, 0, 0, NEGATIVE_Z, size, size, 1, GL_DEPTH_COMPONENT, GL_FLOAT, static_cast<GLsizei>(depth.size() * sizeof(float)), depth.data());
+    glGetTextureSubImage(light.shadow_map()->texture().id(), 0, 0, 0, NEGATIVE_Z, size, size, 1, GL_DEPTH_COMPONENT, GL_FLOAT, static_cast<GLsizei>(depth.size() * sizeof(float)), depth.data());
     // The light is at z = 6, the quad at z = 2 and the wall at z = 0
     CHECK(check::near(depth[static_cast<std::size_t>(size / 2 * size + size / 2)], 4.0f / light.radius, 1e-3f));
     CHECK(depth[static_cast<std::size_t>(size / 2 * size + size / 4)] > 6.0f / light.radius);
@@ -329,6 +322,115 @@ void check_shadow(const std::string& name) {
     scene.render(name + "_off");
     CHECK(scene.brightness(0.0f, 0.0f) > lit / 2);
     CHECK(scene.renderer.statistics().shadow_draw_calls == 0);
+}
+
+/// A quad at @p position that faces along @p normal.
+Mat4f facing(const Vec3f& position, const Vec3f& normal, float scale) {
+    const Vec3f side = (std::abs(normal[1]) > 0.9f ? Vec3f {1.0f, 0.0f, 0.0f} : Vec3f {0.0f, 1.0f, 0.0f}).cross(normal).normalised();
+    const Vec3f up   = normal.cross(side);
+    Mat4f       transform = Mat4f::eye();
+    for (int row = 0; row < 3; ++row) {
+        transform(row, 0) = side[row] * scale;
+        transform(row, 1) = up[row] * scale;
+        transform(row, 2) = normal[row];
+        transform(row, 3) = position[row];
+    }
+    return transform;
+}
+
+/// A mirror in the middle of a room. Every wall has a color of its own and a white mark next to its middle, so that
+/// swapped, turned or flipped sides of the cube map are found.
+void mirrors_show_the_world_around_them() {
+    TestScene   scene;
+    const float SIZE = 6.0f;
+    const std::array<Vec3f, 6> axes {{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}};
+    const std::array<Vec3f, 6> colors {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 0}, {1, 0, 1}, {0, 1, 1}}};
+    auto&                      marks = scene.add_model(scene.quad(unlit(Vec3f {1.0f, 1.0f, 1.0f})));
+    const auto                 mark  = [&](std::size_t wall) { return axes[wall] * SIZE + axes[(wall + 2) % 6] * 2.5f; };
+    for (std::size_t i = 0; i < axes.size(); ++i) {
+        scene.add_model(scene.resources().get_model(std::string(F3D_TEST_ASSET_DIRECTORY) + "/quad.obj",
+                                                    {{"Surface", scene.resources().add_material("wall" + std::to_string(i), unlit(colors[i]))}}))
+            .add(facing(axes[i] * SIZE, -axes[i], SIZE));
+        marks.add(facing(mark(i) - axes[i] * 0.1f, -axes[i], 0.8f));
+    }
+
+    auto metal = pbr(Vec3f {1.0f, 1.0f, 1.0f});
+    metal->set_metallic(FloatComponent(1.0f));
+    metal->set_roughness(FloatComponent(0.0f));
+    const auto id = scene.ecs().spawn(true);
+    scene.ecs()[id].assign<ModelComponent>(scene.resources().get_model(std::string(F3D_TEST_ASSET_DIRECTORY) + "/quad.obj",
+                                                                       {{"Surface", scene.resources().add_material("mirror", std::move(metal))}}));
+    scene.ecs()[id].assign<Instances>();
+    scene.ecs()[id].assign<Reflection>(ReflectionSource::World);
+    auto&      mirror    = *scene.ecs()[id].get<Instances>();
+    const auto mirror_id = mirror.add(Vec3f {0.0f, 0.0f, 0.0f});
+
+    // Turns the mirror so that the middle of the image shows what lies in a direction
+    const auto look_through_mirror = [&](const Vec3f& target, std::size_t from, const std::string& name) {
+        const Vec3f eye = axes[from] * 4.0f;
+        scene.camera().set_look_at(eye, Vec3f {0.0f, 0.0f, 0.0f}, std::abs(axes[from][1]) > 0.9f ? Vec3f {0.0f, 0.0f, 1.0f} : Vec3f {0.0f, 1.0f, 0.0f});
+        mirror.set_transform(mirror_id, facing(Vec3f {0.0f, 0.0f, 0.0f}, (target.normalised() + axes[from]).normalised(), 1.0f));
+        scene.render(name);
+        return scene.pixel(0.0f, 0.0f);
+    };
+    look_through_mirror(axes[0], 4, "mirror_first");
+    CHECK(scene.renderer.statistics().reflection_draw_calls >= 6);
+    if (cube_maps_are_broken()) {
+        std::cout << "mirror: only the draw calls were checked, not the image\n";
+        return;
+    }
+    for (std::size_t i = 0; i < axes.size(); ++i) {
+        const std::size_t        from = (i + 4) % 6;    // from the side
+        const std::string        name = "mirror_" + std::to_string(i);
+        const std::array<int, 3> wall {int(colors[i][0] * 255), int(colors[i][1] * 255), int(colors[i][2] * 255)};
+        CHECK(similar(look_through_mirror(axes[i], from, name), wall, 12));
+        CHECK(similar(look_through_mirror(mark(i), from, name + "_mark"), {255, 255, 255}, 12));
+        CHECK(similar(look_through_mirror(axes[i] * (2.0f * SIZE) - mark(i), from, name + "_opposite"), wall, 12));
+    }
+    CHECK(scene.renderer.statistics().reflection_draw_calls == 0);    // only the mirror itself has moved
+
+    // Changes arrive side by side, one per frame.
+    marks.clear();
+    int frames = 0;
+    do {
+        look_through_mirror(mark(0), 4, "mirror_changed");
+        ++frames;
+        CHECK(scene.renderer.statistics().reflection_draw_calls <= 5);
+    } while (scene.renderer.statistics().reflection_draw_calls > 0 && frames < 20);
+    CHECK(frames == 7);
+    CHECK(similar(scene.pixel(0.0f, 0.0f), {255, 0, 0}, 12));
+}
+
+/// The sky is above, the light of the ground comes from below.
+void sky_reflection_needs_no_scene() {
+    TestScene   scene;
+    Environment environment;
+    environment.sky_visible    = true;
+    environment.cloud_cover    = 0.0f;
+    environment.zenith_color   = Vec3f {0.0f, 0.0f, 1.0f};
+    environment.horizon_color  = Vec3f {0.0f, 0.0f, 1.0f};
+    environment.ambient_ground = Vec3f {1.0f, 0.0f, 0.0f};
+    scene.renderer.set_environment(environment);
+    auto metal = pbr(Vec3f {1.0f, 1.0f, 1.0f});
+    metal->set_metallic(FloatComponent(1.0f));
+    metal->set_roughness(FloatComponent(0.1f));
+    const auto id = scene.ecs().spawn(true);
+    scene.ecs()[id].assign<ModelComponent>(scene.quad(std::move(metal)));
+    scene.ecs()[id].assign<Instances>();
+    scene.ecs()[id].assign<Reflection>();
+    auto&      mirror = *scene.ecs()[id].get<Instances>();
+    const auto up     = mirror.add(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {-45.0f, 0.0f, 0.0f});
+    scene.render("sky_reflection_up");
+    CHECK(scene.renderer.statistics().reflection_draw_calls == 0);
+    if (cube_maps_are_broken()) {
+        return;
+    }
+    const auto above = scene.pixel(0.0f, 0.0f);
+    mirror.set_transform(up, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {45.0f, 0.0f, 0.0f});
+    scene.render("sky_reflection_down");
+    const auto below = scene.pixel(0.0f, 0.0f);
+    CHECK(above[2] > 150 && above[0] < 60);
+    CHECK(below[0] > 150 && below[2] < 60);
 }
 
 void textures_are_upright_and_srgb() {
@@ -530,6 +632,8 @@ int main() {
     check_shadow<DirectionalLight>("shadow_directional");
     check_shadow<SpotLight>("shadow_spot");
     check_shadow<PointLight>("shadow_point");
+    mirrors_show_the_world_around_them();
+    sky_reflection_needs_no_scene();
     textures_are_upright_and_srgb();
     many_textures_in_one_draw_call_stay_apart();
     wireframe_draws_only_edges();

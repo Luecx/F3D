@@ -29,6 +29,9 @@ class TextureData : public GLData {
     /// The bindless handle for shaders. Created and made resident on first use.
     std::uint64_t               handle() const;
 
+    /// Computes the smaller levels from the largest one after something was drawn into it.
+    void                        update_mipmaps() const;
+
     const TextureSpecification& specification() const {
         return specification_;
     }

@@ -9,7 +9,8 @@
 /** @brief Fills everything that no model covers with the sky. */
 class RendererSky {
     public:
-    bool init(const std::filesystem::path& shader_directory);
+    /// @param for_reflection See SkyShader::init().
+    bool init(const std::filesystem::path& shader_directory, bool for_reflection = false);
 
     /// @param target Contains the depth of all opaque parts.
     void render(FBOData& target);

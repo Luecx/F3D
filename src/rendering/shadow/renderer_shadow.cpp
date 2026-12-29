@@ -1,21 +1,12 @@
 #include "renderer_shadow.h"
 
 #include "../../gldata/gl_state.h"
+#include "../common/content_hash.h"
 
 namespace {
 
-/// Mixes the bytes of a value into a hash (FNV-1a).
-template<typename T>
-std::uint64_t add_to_hash(std::uint64_t hash, const T& value) {
-    const auto* bytes = reinterpret_cast<const unsigned char*>(&value);
-    for (std::size_t i = 0; i < sizeof(T); ++i) {
-        hash = (hash ^ bytes[i]) * 1099511628211ull;
-    }
-    return hash;
-}
-
 std::uint64_t describe(const RenderScene& scene) {
-    std::uint64_t hash = add_to_hash(14695981039346656037ull, scene.materials_revision);
+    std::uint64_t hash = add_to_hash(EMPTY_HASH, scene.materials_revision);
     for (const RenderItem& item : scene.items) {
         if (item.casts_shadows) {
             hash = add_to_hash(add_to_hash(add_to_hash(hash, item.model), item.instances_revision), item.double_sided);

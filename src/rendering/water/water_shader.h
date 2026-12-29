@@ -6,7 +6,11 @@
 /** @brief Draws water. Needs a copy of the scene to mirror it and to show the ground. */
 class WaterShader : public SceneShader {
     public:
-    bool init(const std::filesystem::path& shader_directory) {
+    /// @param for_reflection Leaves out what the water itself mirrors of the scene, it only shows the sky.
+    bool init(const std::filesystem::path& shader_directory, bool for_reflection = false) {
+        if (for_reflection) {
+            define("REFLECTION", 1);
+        }
         return SceneShader::init(shader_directory, "water/water.frag");
     }
 

@@ -6,6 +6,7 @@
 #include "components/instances.h"
 #include "components/model_component.h"
 #include "lighting/directional_light.h"
+#include "lighting/reflection.h"
 #include "material/pbr_material.h"
 #include "material/water_material.h"
 #include "math/transformation.h"
@@ -20,6 +21,7 @@ void BlockScene::create() {
     create_sea_surface();
     create_materials();
     create_shapes();
+    create_polished_body();
 }
 
 ecs::EntityID BlockScene::create_camera(const Vec3f& position, const Vec3f& rotation) {
@@ -126,6 +128,21 @@ void BlockScene::create_shapes() {
     add_block(Paint::Orange, {12.0f, 2.0f, 7.0f}, {1.0f, 1.0f, 1.0f}, {-24.0f, 50.0f, 20.0f});
     add_block(Paint::Orange, {-15.0f, 2.0f, 6.0f}, {1.0f, 1.0f, 1.0f}, {30.0f, 15.0f, -22.0f});
     add_block(Paint::Metal, {16.0f, 3.0f, -14.0f}, {4.0f, 4.0f, 4.0f}, {14.0f, 25.0f, -10.0f});
+}
+
+void BlockScene::create_polished_body() {
+    auto metal = std::make_unique<PbrMaterial>();
+    metal->set_base_color(ColorComponent(Vec3f {0.80f, 0.81f, 0.83f}));
+    metal->set_metallic(FloatComponent(1.0f));
+    metal->set_roughness(FloatComponent(0.10f));
+    paints_[Paint::Polished] = renderer_.resources().add_material("polished", std::move(metal));
+
+    const auto body = add_shape("Body", create_body({3.0f, 2.6f, 3.0f}), Paint::Polished);
+    place(body, {1.0f, 5.5f, 1.2f}, {0.0f, 25.0f, 0.0f});
+    renderer_.ecs()[body].assign<Reflection>(ReflectionSource::World);
+    auto* reflection         = renderer_.ecs()[body].get<Reflection>();
+    reflection->resolution   = 512;
+    reflection->follows_time = true;
 }
 
 ResourceHandle<MaterialData> BlockScene::paint_material(const std::string& name, float metallic, float roughness, const std::string& normal_map) {

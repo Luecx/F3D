@@ -7,6 +7,7 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 - An ECS describes the scene, everything is drawn instanced
 - Shadows for directional, spot and point lights, order-independent transparency, tonemapping
 - Sky with clouds, fog, light shafts, water with reflections and refraction, ambient occlusion, antialiasing
+- Reflections of the sky or the whole surroundings on any shape, see `Reflection`
 - Text in the window with `RendererMaster::draw_text()`
 
 ## Build

@@ -109,10 +109,16 @@ void RendererMaster::render_frame() {
     renderer_water_->reset_draw_calls();
     renderer_transparent_->reset_draw_calls();
 
-    // The last argument is always the framebuffer that a renderer draws into. Shadow maps belong to their lights.
+    // The last argument is always the framebuffer that a renderer draws into. Shadow maps belong to their lights,
+    // reflections to their entities.
     {
         const ProfilerScope scope(*profiler_, "Shadows");
         renderer_shadow_->render(scene);
+    }
+    {
+        const ProfilerScope scope(*profiler_, "Reflections");
+        renderer_reflection_->render(scene, environment_, background_, static_cast<float>(time_));
+        frame_data_->bind();    // it looks at the scene from other places
     }
     if (ambient_occlusion) {
         {
@@ -170,9 +176,10 @@ void RendererMaster::render_frame() {
     }
     profiler_->end_frame();
 
-    statistics_.shadow_draw_calls = renderer_shadow_->draw_calls();
-    statistics_.depth_draw_calls  = renderer_depth_->draw_calls();
-    statistics_.main_draw_calls   = renderer_lit_->draw_calls() + renderer_water_->draw_calls() + renderer_transparent_->draw_calls();
+    statistics_.shadow_draw_calls     = renderer_shadow_->draw_calls();
+    statistics_.depth_draw_calls      = renderer_depth_->draw_calls();
+    statistics_.reflection_draw_calls = renderer_reflection_->draw_calls();
+    statistics_.main_draw_calls       = renderer_lit_->draw_calls() + renderer_water_->draw_calls() + renderer_transparent_->draw_calls();
     GL_ERROR_CHECK();
 }
 
@@ -228,6 +235,7 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
     renderer_depth_             = std::make_unique<RendererDepth>(*profiler_);
     renderer_ambient_occlusion_ = std::make_unique<RendererAmbientOcclusion>(*profiler_);
     renderer_lit_               = std::make_unique<RendererLit>(*profiler_);
+    renderer_reflection_        = std::make_unique<RendererReflection>(*profiler_, *renderer_lit_);
     renderer_sky_               = std::make_unique<RendererSky>();
     renderer_water_             = std::make_unique<RendererWater>(*profiler_);
     renderer_light_shafts_      = std::make_unique<RendererLightShafts>(*profiler_);
@@ -236,7 +244,7 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
     renderer_antialiasing_      = std::make_unique<RendererAntialiasing>();
     renderer_text_              = std::make_unique<RendererText>();
     return renderer_shadow_->init(shader_directory) && renderer_depth_->init(shader_directory) && renderer_ambient_occlusion_->init(shader_directory)
-           && renderer_lit_->init(shader_directory) && renderer_sky_->init(shader_directory)
+           && renderer_lit_->init(shader_directory) && renderer_reflection_->init(shader_directory) && renderer_sky_->init(shader_directory)
            && renderer_water_->init(shader_directory) && renderer_light_shafts_->init(shader_directory) && renderer_transparent_->init(shader_directory)
            && renderer_tonemapping_->init(shader_directory) && renderer_antialiasing_->init(shader_directory)
            && renderer_text_->init(shader_directory, std::filesystem::path(F3D_ASSET_DIRECTORY) / "fonts/dejavu_sans_mono.png");

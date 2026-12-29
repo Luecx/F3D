@@ -8,5 +8,5 @@ layout(location = 0) out vec4 out_color;
 void main() {
     Surface surface = evaluate_surface();
     surface.occlusion *= ambient_occlusion();
-    out_color = vec4(apply_fog(evaluate_lit_color(surface), v_world_position), 1.0);
+    out_color = vec4(apply_fog(evaluate_pbr_color(surface), v_world_position), 1.0);
 }

@@ -3,6 +3,7 @@
 #include "material_components.glsl"
 #include "lighting.glsl"
 #include "pbr_material.glsl"
+#include "reflection.glsl"
 
 in vec3 v_world_position;
 in vec3 v_normal;

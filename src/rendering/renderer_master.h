@@ -18,6 +18,7 @@
 #include "depth/renderer_depth.h"
 #include "light_shafts/renderer_light_shafts.h"
 #include "lit/renderer_lit.h"
+#include "reflection/renderer_reflection.h"
 #include "shadow/renderer_shadow.h"
 #include "sky/renderer_sky.h"
 #include "text/renderer_text.h"
@@ -128,6 +129,7 @@ class RendererMaster {
     std::unique_ptr<RendererDepth>            renderer_depth_;
     std::unique_ptr<RendererAmbientOcclusion> renderer_ambient_occlusion_;
     std::unique_ptr<RendererLit>              renderer_lit_;
+    std::unique_ptr<RendererReflection>       renderer_reflection_;    ///< Uses the RendererLit.
     std::unique_ptr<RendererSky>              renderer_sky_;
     std::unique_ptr<RendererWater>            renderer_water_;
     std::unique_ptr<RendererLightShafts>      renderer_light_shafts_;

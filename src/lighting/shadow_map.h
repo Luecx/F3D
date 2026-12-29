@@ -37,6 +37,10 @@ class ShadowMap {
     }
     std::uint64_t handle() const;
 
+    const TextureData& texture() const {
+        return *framebuffer_.attachment(GL_DEPTH_ATTACHMENT);
+    }
+
     /// Distance between two pixels in texture coordinates.
     float texel_size() const {
         return 1.0f / static_cast<float>(resolution_);

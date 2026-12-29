@@ -79,6 +79,7 @@ mat2x3 flow_directions(vec3 normal) {
 
 // ---- reflection
 
+#ifndef REFLECTION
 // Follows the ray through the depth image. The alpha channel says how reliable the result is.
 vec4 trace_reflection(vec3 start, vec3 direction) {
     const int   STEPS  = 34;
@@ -119,6 +120,7 @@ vec4 trace_reflection(vec3 start, vec3 direction) {
     }
     return vec4(0.0);
 }
+#endif
 
 // What the ray sees if the screen does not show it: the sky, close to the horizon trees in front of it
 vec3 surroundings(vec3 direction) {
@@ -183,8 +185,11 @@ void main() {
     vec3 mirrored = reflect(-view, normal);
     mirrored.y    = max(mirrored.y, 0.02);
     mirrored      = normalize(mirrored);
-    vec4  traced  = trace_reflection(v_world_position, mirrored);
-    vec3  above   = mix(surroundings(mirrored), traced.rgb, traced.a);
+    vec3  above   = surroundings(mirrored);
+#ifndef REFLECTION
+    vec4 traced = trace_reflection(v_world_position, mirrored);
+    above       = mix(above, traced.rgb, traced.a);
+#endif
     float fresnel = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0);
     vec3  color   = mix(below, above, fresnel) + glints;
 

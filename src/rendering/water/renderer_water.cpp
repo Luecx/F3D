@@ -4,8 +4,8 @@
 
 #include <algorithm>
 
-bool RendererWater::init(const std::filesystem::path& shader_directory) {
-    return shader_.init(shader_directory);
+bool RendererWater::init(const std::filesystem::path& shader_directory, bool for_reflection) {
+    return shader_.init(shader_directory, for_reflection);
 }
 
 void RendererWater::render(const RenderScene& scene, const Frustum& frustum, FBOData& target) {
