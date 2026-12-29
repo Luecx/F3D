@@ -44,7 +44,6 @@ int main(int argument_count, char** arguments) {
     settings.height  = HEIGHT;
     settings.title   = "F3D Forest";
     settings.visible = !screenshot;
-    settings.vsync   = !screenshot;
 
     RendererMaster renderer;
     if (!renderer.initialize(settings)) {

@@ -91,7 +91,6 @@ int main(int argument_count, char** arguments) {
     settings.height  = HEIGHT;
     settings.title   = "F3D Race";
     settings.visible = !screenshot;
-    settings.vsync   = !screenshot;
 
     RendererMaster renderer;
     if (!renderer.initialize(settings)) {

@@ -8,6 +8,6 @@ struct WindowSettings {
     int         height  = 720;
     std::string title   = "F3D";
     bool        visible = true;
-    bool        vsync   = true;
+    bool        vsync   = false;
     bool        use_egl = false;    ///< Creates the context with EGL instead of the system default.
 };
