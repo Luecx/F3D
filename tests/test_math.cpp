@@ -58,6 +58,23 @@ void frustum_skips_what_is_outside() {
     CHECK(!frustum.intersects(BoundingBox()));
 }
 
+void views_along_an_axis_can_be_inverted() {
+    const Mat4f projection = Mat4f().view_perspective(60.0f, 1.8f, 0.25f, 1600.0f);
+    bool        exact      = true;
+    for (int i = -2000; i < 2000; ++i) {
+        // Almost exactly along the x axis, the first element of the matrix is tiny there.
+        const float yaw = 1.5707963f + static_cast<float>(i) * 1e-7f;
+        const Vec3f position {-100.0f, 3.0f, -230.0f};
+        const auto  camera          = Transformation::look_at(position, position + Vec3f {-std::sin(yaw), -0.05f, -std::cos(yaw)});
+        const Mat4f view_projection = projection.matmul(camera.global_matrix().inverse());
+        const Mat4f product         = view_projection.matmul(view_projection.inverse());
+        for (int j = 0; j < 16; ++j) {
+            exact = exact && std::abs(product(j / 4, j % 4) - (j % 5 == 0 ? 1.0f : 0.0f)) < 0.02f;
+        }
+    }
+    CHECK(exact);
+}
+
 }    // namespace
 
 int main() {
@@ -65,5 +82,6 @@ int main() {
     look_at_points_the_negative_z_axis_at_the_target();
     boxes_are_transformed();
     frustum_skips_what_is_outside();
+    views_along_an_axis_can_be_inverted();
     return check::result();
 }

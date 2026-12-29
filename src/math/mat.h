@@ -209,7 +209,8 @@ class Matrix {
             int  pivot_row = i;
             TYPE pivot     = a(pivot_row, i);
             TYPE abs_pivot = std::abs(pivot);
-            for (int r = i + 1; r < ROWS && abs_pivot < static_cast<TYPE>(1e-8); ++r) {
+            // Always the largest one: a tiny pivot, e.g. of a view along the x axis, would lose all precision.
+            for (int r = i + 1; r < ROWS; ++r) {
                 TYPE candidate = std::abs(a(r, i));
                 if (candidate > abs_pivot) {
                     pivot_row = r;

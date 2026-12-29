@@ -63,7 +63,7 @@ if(MINGW)
     else()
         target_link_options(f3d_engine PUBLIC -static-libgcc -static-libstdc++)
         get_filename_component(F3D_COMPILER_DIRECTORY ${CMAKE_CXX_COMPILER} DIRECTORY)
-        foreach(directory . tests examples/forest)
+        foreach(directory . tests examples/forest examples/race)
             file(COPY ${F3D_COMPILER_DIRECTORY}/libwinpthread-1.dll DESTINATION ${CMAKE_BINARY_DIR}/${directory})
         endforeach()
     endif()
@@ -74,10 +74,11 @@ else()
     target_compile_options(f3d_engine PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# Example
+# Examples
 add_executable(F3D src/main.cpp)
 target_link_libraries(F3D PRIVATE f3d_engine)
 add_subdirectory(examples/forest)
+add_subdirectory(examples/race)
 
 if(F3D_BUILD_TESTS)
     enable_testing()
