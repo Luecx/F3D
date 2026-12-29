@@ -25,7 +25,7 @@ constexpr int   SHADOW_RESOLUTION = 4096;
 
 }    // namespace
 
-RaceScene::RaceScene(MasterRenderer& renderer, const Track& track, const Landscape& landscape)
+RaceScene::RaceScene(RendererMaster& renderer, const Track& track, const Landscape& landscape)
     : renderer_(renderer)
     , track_(track)
     , landscape_(landscape)

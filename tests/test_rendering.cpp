@@ -3,14 +3,14 @@
 #include "check.h"
 #include "components/instances.h"
 #include "components/model_component.h"
-#include "gldata/window_framebuffer.h"
+#include "gldata/window_fbo_data.h"
 #include "lighting/directional_light.h"
 #include "lighting/point_light.h"
 #include "lighting/spot_light.h"
 #include "material/pbr_material.h"
 #include "material/unlit_material.h"
 #include "math/transformation.h"
-#include "rendering/master_renderer.h"
+#include "rendering/renderer_master.h"
 #include "test_window.h"
 
 #include <algorithm>
@@ -82,7 +82,7 @@ class TestScene {
     void render(const std::string& name) {
         resources().finish_loading();
         renderer.render_frame();
-        pixels_ = WindowFramebuffer::read_pixels(WIDTH, HEIGHT);
+        pixels_ = WindowFBOData::read_pixels(WIDTH, HEIGHT);
         if (const char* directory = std::getenv("F3D_TEST_IMAGE_DIRECTORY")) {
             std::ofstream image(std::filesystem::path(directory) / (name + ".ppm"), std::ios::binary);
             image << "P6\n" << WIDTH << ' ' << HEIGHT << "\n255\n";
@@ -111,12 +111,16 @@ class TestScene {
         return count;
     }
 
+    const std::vector<std::uint8_t>& pixels() const {
+        return pixels_;
+    }
+
     int brightness(float x, float y) const {
         const auto color = pixel(x, y);
         return color[0] + color[1] + color[2];
     }
 
-    MasterRenderer renderer;
+    RendererMaster renderer;
 
     private:
     bool                      ready_ {false};
@@ -423,6 +427,39 @@ void ambient_occlusion_darkens_only_ambient_light() {
     CHECK(wall_next_to_quad("occlusion_sunlight", true, true, 1.0f) == wall_next_to_quad("occlusion_sunlight_off", true, true, 0.0f));
 }
 
+/// The framebuffers share a depth texture that is replaced with the size. None of them may keep the old one.
+void image_does_not_depend_on_previous_sizes() {
+    TestScene   scene;
+    Environment environment;
+    environment.ambient_sky       = Vec3f {0.5f, 0.5f, 0.5f};
+    environment.ambient_occlusion = 1.0f;
+    scene.renderer.set_environment(environment);
+    scene.renderer.set_antialiasing(true);
+    const Vec3f no_rotation {0.0f, 0.0f, 0.0f};
+    scene.add_model(scene.quad(pbr(Vec3f {0.8f, 0.8f, 0.8f}))).add(no_rotation, no_rotation, Vec3f {2.0f, 2.0f, 1.0f});
+    scene.add_model(scene.quad(pbr(Vec3f {0.8f, 0.1f, 0.1f}))).add(Vec3f {0.0f, 0.0f, 0.8f});
+    scene.add_model(scene.quad(pbr(Vec3f {0.1f, 0.1f, 0.8f}, 0.5f))).add(Vec3f {1.0f, 0.0f, 0.4f});
+    scene.render("sizes_before");
+    const auto with_occlusion = scene.pixels();
+    scene.controller().ambient_occlusion = false;
+    scene.render("sizes_before_without_occlusion");
+    const auto without_occlusion = scene.pixels();
+    CHECK(with_occlusion != without_occlusion);
+
+    scene.renderer.set_render_scale(0.5f);
+    scene.renderer.set_antialiasing(false);    // straight into the window
+    scene.render("sizes_small");
+    CHECK(scene.brightness(0.0f, 0.0f) > 100);
+
+    scene.renderer.set_render_scale(1.0f);
+    scene.renderer.set_antialiasing(true);
+    scene.render("sizes_after_without_occlusion");
+    CHECK(scene.pixels() == without_occlusion);
+    scene.controller().ambient_occlusion = true;
+    scene.render("sizes_after");
+    CHECK(scene.pixels() == with_occlusion);
+}
+
 void text_appears_at_its_place_for_one_frame() {
     TestScene scene;
     // The second line starts below the first, the umlaut is a single character of two bytes.
@@ -498,6 +535,7 @@ int main() {
     wireframe_draws_only_edges();
     text_appears_at_its_place_for_one_frame();
     ambient_occlusion_darkens_only_ambient_light();
+    image_does_not_depend_on_previous_sizes();
     profile_lists_passes_and_shaders();
     return check::result();
 }

@@ -1,0 +1,29 @@
+#pragma once
+
+#include "../../gldata/fbo_data.h"
+#include "../renderer_scene.h"
+#include "water_shader.h"
+
+#include <filesystem>
+
+/**
+ * @brief Draws water into the opaque image.
+ *
+ * Water shows and mirrors what is already in the image, but a shader must not read the image it draws to. So the
+ * renderer owns a copy of it. Without visible water nothing is copied.
+ */
+class RendererWater : public RendererScene {
+    public:
+    using RendererScene::RendererScene;
+
+    bool init(const std::filesystem::path& shader_directory);
+
+    /// @param target The image with all opaque parts and the sky.
+    void render(const RenderScene& scene, const Frustum& frustum, FBOData& target);
+
+    private:
+    static bool has_visible_water(const RenderScene& scene, const Frustum& frustum);
+
+    WaterShader shader_;
+    FBOData     copy_ {FBOData::Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT32F}}};
+};

@@ -4,6 +4,7 @@
 
 - Classes `PascalCase`, functions and variables `snake_case`, private members `name_`, constants `UPPER_CASE`.
 - Files `snake_case`, one class per file.
+- Renderers are called `RendererSky` and lie in `rendering/sky` together with their shaders. What several renderers use lies in `rendering/common`.
 - Format with the `.clang-format` in the repository.
 
 ## Ownership
@@ -23,7 +24,9 @@
 ## OpenGL and threads
 
 - `gl*` only in `gldata`, and only on the render thread. Entities with an instance buffer are destroyed there, too.
-- Only one `MasterRenderer` at a time. Everything that uses OpenGL is destroyed before it.
+- A renderer gets the framebuffer it draws into as the last argument of `render()` and binds it itself. Nothing relies on what was bound before.
+- Framebuffers that several renderers use are members of `RendererMaster`, all others belong to their renderer.
+- Only one `RendererMaster` at a time. Everything that uses OpenGL is destroyed before it.
 - C++ structs for the GPU have a `static_assert` for size and offsets, `test_gpu_layout` compares them with GLSL.
 - Textures of materials are only read through `sample_texture()` in `bindless.glsl`, because several materials share a draw call.
 

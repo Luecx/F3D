@@ -1,6 +1,6 @@
 #include "forest_scene.h"
-#include "gldata/window_framebuffer.h"
-#include "rendering/master_renderer.h"
+#include "gldata/window_fbo_data.h"
+#include "rendering/renderer_master.h"
 #include "screenshot.h"
 
 #include <chrono>
@@ -15,7 +15,7 @@ constexpr int WIDTH  = 1280;
 constexpr int HEIGHT = 720;
 
 /// Renders the view of the active camera without a visible window. Used to check the look and the speed of the scene.
-int save_image(MasterRenderer& renderer, const std::string& file) {
+int save_image(RendererMaster& renderer, const std::string& file) {
     renderer.render_frame();
     if (!save_screenshot(file, WIDTH, HEIGHT)) {
         std::cerr << "Cannot write " << file << '\n';
@@ -25,7 +25,7 @@ int save_image(MasterRenderer& renderer, const std::string& file) {
     const auto    start  = std::chrono::steady_clock::now();
     for (int i = 0; i < FRAMES; ++i) {
         renderer.render_frame();
-        WindowFramebuffer::read_pixels(1, 1);    // waits for the GPU
+        WindowFBOData::read_pixels(1, 1);    // waits for the GPU
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     std::cout << seconds * 1000.0 / FRAMES << " ms per frame, " << renderer.statistics().depth_draw_calls << " + " << renderer.statistics().main_draw_calls << " + " << renderer.statistics().shadow_draw_calls << " draw calls\n";
@@ -46,7 +46,7 @@ int main(int argument_count, char** arguments) {
     settings.visible = !screenshot;
     settings.vsync   = !screenshot;
 
-    MasterRenderer renderer;
+    RendererMaster renderer;
     if (!renderer.initialize(settings)) {
         return 1;
     }

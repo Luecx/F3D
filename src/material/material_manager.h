@@ -1,10 +1,10 @@
 #pragma once
 
-#include "gpu_foliage_material.h"
-#include "gpu_pbr_material.h"
-#include "gpu_terrain_material.h"
-#include "gpu_unlit_material.h"
-#include "gpu_water_material.h"
+#include "../gpu/gpu_foliage_material.h"
+#include "../gpu/gpu_pbr_material.h"
+#include "../gpu/gpu_terrain_material.h"
+#include "../gpu/gpu_unlit_material.h"
+#include "../gpu/gpu_water_material.h"
 #include "material.h"
 #include "material_buffer.h"
 

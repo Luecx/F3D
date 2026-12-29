@@ -46,7 +46,7 @@ target_include_directories(f3d_engine PUBLIC src)
 target_include_directories(f3d_engine SYSTEM PRIVATE external/stb)
 target_compile_definitions(f3d_engine PUBLIC
     F3D_ASSET_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/assets"
-    F3D_SHADER_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/src/shader")
+    F3D_SHADER_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/src/rendering")
 target_link_libraries(f3d_engine PUBLIC glad glfw Threads::Threads)
 if(WIN32)
     target_compile_definitions(f3d_engine PUBLIC _USE_MATH_DEFINES NOMINMAX)    # M_PI and std::min

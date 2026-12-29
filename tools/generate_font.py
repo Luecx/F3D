@@ -2,7 +2,7 @@
 
 Usage: python tools/generate_font.py path/to/DejaVuSansMono.ttf
 The result is assets/fonts/dejavu_sans_mono.png. Every pixel holds the distance to the outline of the character,
-so text stays sharp at any size. The numbers below are repeated in src/shader/text/font_atlas.h.
+so text stays sharp at any size. The numbers below are repeated in src/rendering/text/font_atlas.h.
 """
 
 import sys

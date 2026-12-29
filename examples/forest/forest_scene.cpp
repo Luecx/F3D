@@ -26,7 +26,7 @@ constexpr float FAR = std::numeric_limits<float>::infinity();
 
 }    // namespace
 
-ForestScene::ForestScene(MasterRenderer& renderer)
+ForestScene::ForestScene(RendererMaster& renderer)
     : renderer_(renderer) {}
 
 void ForestScene::create() {

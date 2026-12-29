@@ -18,7 +18,7 @@ struct GLFWwindow;
 class RaceSystem : public ecs::System {
     public:
     /// @param demo The autopilot drives instead of the player.
-    RaceSystem(MasterRenderer& renderer, GLFWwindow* window, RaceScene& scene, const Track& track, CollisionWorld& world, const Landscape& landscape, bool demo);
+    RaceSystem(RendererMaster& renderer, GLFWwindow* window, RaceScene& scene, const Track& track, CollisionWorld& world, const Landscape& landscape, bool demo);
 
     void process(ecs::ECS* ecs, double delta) override;
 

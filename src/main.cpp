@@ -5,7 +5,7 @@
 #include "lighting/directional_light.h"
 #include "lighting/point_light.h"
 #include "math/transformation.h"
-#include "rendering/master_renderer.h"
+#include "rendering/renderer_master.h"
 
 #include <cmath>
 
@@ -28,7 +28,7 @@ class CarSystem : public ecs::System {
 };
 
 int main() {
-    MasterRenderer renderer;
+    RendererMaster renderer;
     if (!renderer.initialize(1280, 720, "F3D")) {
         return 1;
     }

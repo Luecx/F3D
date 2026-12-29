@@ -3,7 +3,7 @@
 #include "car_view.h"
 #include "landscape.h"
 #include "random.h"
-#include "rendering/master_renderer.h"
+#include "rendering/renderer_master.h"
 #include "track.h"
 
 #include <map>
@@ -13,7 +13,7 @@
 /** @brief Fills the scene of a renderer with the track, everything around it and the cars. */
 class RaceScene {
     public:
-    RaceScene(MasterRenderer& renderer, const Track& track, const Landscape& landscape);
+    RaceScene(RendererMaster& renderer, const Track& track, const Landscape& landscape);
 
     void     create();
 
@@ -45,7 +45,7 @@ class RaceScene {
     /// Free of the road, the start area and the hills are not too steep.
     bool                         is_free(float x, float z, float distance) const;
 
-    MasterRenderer&              renderer_;
+    RendererMaster&              renderer_;
     const Track&                 track_;
     const Landscape&             landscape_;
     Random                       random_ {77};

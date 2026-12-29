@@ -24,6 +24,4 @@ class GLState {
 
     /// Draws only the edges of all triangles.
     static void set_wireframe(bool enabled);
-
-    static void set_viewport(int width, int height);
 };

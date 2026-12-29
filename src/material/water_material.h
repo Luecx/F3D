@@ -17,7 +17,7 @@ class WaterMaterial : public Material {
         return MaterialType::Water;
     }
     bool is_transparent() const override {
-        return false;    // drawn in its own pass, not by the OITRenderer
+        return false;    // drawn in its own pass, not by the RendererTransparent
     }
     std::vector<ResourceHandle<TextureResource>> textures() const override {
         return {};

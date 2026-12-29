@@ -3,7 +3,7 @@
 #include "components/model_component.h"
 #include "math/mat.h"
 #include "random.h"
-#include "rendering/master_renderer.h"
+#include "rendering/renderer_master.h"
 #include "river_valley.h"
 
 #include <map>
@@ -19,7 +19,7 @@
  */
 class ForestScene {
     public:
-    explicit ForestScene(MasterRenderer& renderer);
+    explicit ForestScene(RendererMaster& renderer);
 
     void          create();
 
@@ -59,7 +59,7 @@ class ForestScene {
     /// A little darker or lighter and more yellow or blue.
     Vec4f                        random_tint(float strength);
 
-    MasterRenderer&              renderer_;
+    RendererMaster&              renderer_;
     RiverValley                  valley_;
     Random                       random_ {2024};
 

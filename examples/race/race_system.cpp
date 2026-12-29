@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 
-RaceSystem::RaceSystem(MasterRenderer& renderer, GLFWwindow* window, RaceScene& scene, const Track& track, CollisionWorld& world, const Landscape& landscape, bool demo)
+RaceSystem::RaceSystem(RendererMaster& renderer, GLFWwindow* window, RaceScene& scene, const Track& track, CollisionWorld& world, const Landscape& landscape, bool demo)
     : window_(window)
     , scene_(scene)
     , demo_(demo)

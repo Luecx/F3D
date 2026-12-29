@@ -2,14 +2,14 @@
 
 #include "car_state.h"
 #include "race.h"
-#include "rendering/master_renderer.h"
+#include "rendering/renderer_master.h"
 
 #include <string>
 
 /** @brief Draws time, speed, checkpoints and messages over the image. */
 class Hud {
     public:
-    explicit Hud(MasterRenderer& renderer)
+    explicit Hud(RendererMaster& renderer)
         : renderer_(renderer) {}
 
     /// @param width,height Size of the window in pixels.
@@ -23,7 +23,7 @@ class Hud {
     void            draw_split(const Race& race);
     void            draw_result(const Race& race);
 
-    MasterRenderer& renderer_;
+    RendererMaster& renderer_;
     float           width_ {1280.0f};
     float           height_ {720.0f};
     float           helpless_ {0.0f};    ///< How long the car has been standing or lying around.

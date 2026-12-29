@@ -57,7 +57,3 @@ void GLState::enable_alpha_blending() {
 void GLState::set_wireframe(bool enabled) {
     glPolygonMode(GL_FRONT_AND_BACK, enabled ? GL_LINE : GL_FILL);
 }
-
-void GLState::set_viewport(int width, int height) {
-    glViewport(0, 0, width, height);
-}

@@ -7,7 +7,7 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 - An ECS describes the scene, everything is drawn instanced
 - Shadows for directional, spot and point lights, order-independent transparency, tonemapping
 - Sky with clouds, fog, light shafts, water with reflections and refraction, ambient occlusion, antialiasing
-- Text in the window with `MasterRenderer::draw_text()`
+- Text in the window with `RendererMaster::draw_text()`
 
 ## Build
 
@@ -64,10 +64,10 @@ Each layer only knows the ones below it.
 
 | Folder in `src` | Content |
 | --- | --- |
-| `rendering` | `MasterRenderer` and the renderers of the single passes |
+| `rendering` | `RendererMaster` and one folder per renderer with its shaders |
+| `scene`, `gpu`, `profiling` | What is drawn in a frame, its layout on the GPU and what it costs |
 | `components`, `lighting`, `camera` | ECS components |
 | `resources`, `material` | Loading and sharing of files, materials and their GPU buffers |
-| `shader` | One class per shader and the GLSL files |
 | `gldata` | Owns all OpenGL objects, the only place that calls `gl*` |
 | `ecs`, `math`, `logging`, `core` | Foundation |
 

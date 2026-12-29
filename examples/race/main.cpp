@@ -1,8 +1,8 @@
 #include "camera/camera_controller.h"
-#include "gldata/window_framebuffer.h"
+#include "gldata/window_fbo_data.h"
 #include "race_scene.h"
 #include "race_system.h"
-#include "rendering/master_renderer.h"
+#include "rendering/renderer_master.h"
 #include "screenshot.h"
 #include "track_check.h"
 #include "track_layout.h"
@@ -24,7 +24,7 @@ constexpr int WIDTH  = 1280;
 constexpr int HEIGHT = 720;
 
 /// Prints the time per frame and the passes that need most of it.
-void print_costs(MasterRenderer& renderer, RaceSystem& race, const std::string& name) {
+void print_costs(RendererMaster& renderer, RaceSystem& race, const std::string& name) {
     constexpr int REPEATS      = 40;
     const auto    set_measured = [&](bool measured) {
         for (auto& entity : renderer.ecs().each<CameraController>()) {
@@ -36,7 +36,7 @@ void print_costs(MasterRenderer& renderer, RaceSystem& race, const std::string& 
     for (int i = 0; i < REPEATS; ++i) {
         race.process(&renderer.ecs(), 0.0);    // moves the shadows like in the game
         renderer.render_frame();
-        WindowFramebuffer::read_pixels(1, 1);    // waits for the GPU
+        WindowFBOData::read_pixels(1, 1);    // waits for the GPU
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     std::cout << name << ": " << seconds * 1000.0 / REPEATS << " ms per frame\n";
@@ -50,7 +50,7 @@ void print_costs(MasterRenderer& renderer, RaceSystem& race, const std::string& 
 
 /// Lets the autopilot drive without a visible window and saves an image at some times of the run.
 /// @param options Pairs of a file and the seconds since the start of the countdown, in rising order.
-int save_images(MasterRenderer& renderer, RaceSystem& race, const std::vector<std::string>& options) {
+int save_images(RendererMaster& renderer, RaceSystem& race, const std::vector<std::string>& options) {
     constexpr double FRAME = 1.0 / 60.0;
     double           time  = 0.0;
     int              result = 0;
@@ -93,7 +93,7 @@ int main(int argument_count, char** arguments) {
     settings.visible = !screenshot;
     settings.vsync   = !screenshot;
 
-    MasterRenderer renderer;
+    RendererMaster renderer;
     if (!renderer.initialize(settings)) {
         return 1;
     }
