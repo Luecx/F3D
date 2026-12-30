@@ -40,11 +40,11 @@ ParticleSettings campfire_sparks() {
     sparks.wind               = Vec3f {0.4f, 0.0f, 0.2f};
     sparks.turbulence         = 9.0f;
     sparks.turbulence_size    = 0.8f;
-    sparks.keys               = {ParticleKey {0.0f, 0.035f, {14.0f, 6.0f, 1.5f, 1.0f}},
-                                 ParticleKey {0.3f, 0.030f, {12.0f, 4.0f, 0.7f, 1.0f}},
-                                 ParticleKey {0.7f, 0.025f, {7.0f, 1.5f, 0.2f, 1.0f}},
-                                 ParticleKey {1.0f, 0.015f, {2.0f, 0.2f, 0.0f, 0.0f}}};
-    sparks.stretch            = 0.03f;
+    sparks.keys               = {ParticleKey {0.0f, 0.012f, {14.0f, 6.0f, 1.5f, 1.0f}},
+                                 ParticleKey {0.3f, 0.011f, {12.0f, 4.0f, 0.7f, 1.0f}},
+                                 ParticleKey {0.7f, 0.009f, {7.0f, 1.5f, 0.2f, 1.0f}},
+                                 ParticleKey {1.0f, 0.006f, {2.0f, 0.2f, 0.0f, 0.0f}}};
+    sparks.stretch            = 0.045f;    // like the streaks of a photo
     sparks.coverage           = 0.3f;
     sparks.softness           = 0.02f;
     return sparks;

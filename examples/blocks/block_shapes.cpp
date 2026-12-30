@@ -2,6 +2,7 @@
 
 #include "mesh_builder.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -383,4 +384,72 @@ MeshGeometry create_sea() {
         half *= 2;
     }
     return builder.finish();
+}
+
+namespace {
+
+/// Soft bumps without a direction, between about -1 and 1.
+float bumps(const Vec3f& p, int seed) {
+    float sum = 0.0f;
+    for (int i = 0; i < 5; ++i) {
+        const float angle     = 2.4f * static_cast<float>(i) + 1.7f * static_cast<float>(seed);
+        const float height    = std::cos(1.9f * static_cast<float>(i) + 0.8f * static_cast<float>(seed));
+        const float side      = std::sqrt(1.0f - height * height);
+        const float frequency = 1.5f + 0.75f * static_cast<float>(i);
+        sum += std::sin(frequency * (p[0] * std::cos(angle) * side + p[1] * height + p[2] * std::sin(angle) * side) + angle * 5.0f) / (1.0f + 0.5f * static_cast<float>(i));
+    }
+    return sum / 2.0f;
+}
+
+/// A closed surface from a function that returns the position for the way around it and along it, both from 0 to 1.
+template <typename Position>
+MeshGeometry create_round_surface(const Position& position, int sides, int steps, const Vec2f& uv_scale) {
+    constexpr float            STEP = 1e-3f;
+    MeshBuilder                builder;
+    std::vector<std::uint32_t> vertices;
+    builder.set_slot("Block");
+    for (int i = 0; i <= steps; ++i) {
+        for (int side = 0; side <= sides; ++side) {
+            const float u      = static_cast<float>(side) / static_cast<float>(sides);
+            const float v      = static_cast<float>(i) / static_cast<float>(steps);
+            const float inner  = std::min(std::max(v, 2.0f * STEP), 1.0f - 2.0f * STEP);    // the ends have no direction around them
+            const Vec3f around = position(u + STEP, inner) - position(u - STEP, inner);
+            const Vec3f along  = position(u, inner + STEP) - position(u, inner - STEP);
+            vertices.push_back(builder.add_vertex(position(u, v), around.cross(along).normalised(), Vec2f {u * uv_scale[0], v * uv_scale[1]}));
+        }
+    }
+    for (int i = 0; i < steps; ++i) {
+        for (int side = 0; side < sides; ++side) {
+            const auto at = [&](int x, int y) { return vertices[static_cast<std::size_t>(y * (sides + 1) + x)]; };
+            builder.add_quad(at(side, i), at(side + 1, i), at(side + 1, i + 1), at(side, i + 1));
+        }
+    }
+    return builder.finish();
+}
+
+}    // namespace
+
+MeshGeometry create_log(float length, float radius, int seed) {
+    const auto position = [&](float u, float v) {
+        constexpr float END   = 0.03f;    // part of the length in which the ends become round
+        const float     angle = 2.0f * PI * u;
+        const float     to_end = std::min(std::min(v, 1.0f - v) / END, 1.0f);
+        const Vec3f     round {std::cos(angle), std::sin(angle), 0.0f};
+        const float     z     = v * length;
+        const float     bump  = 1.0f + 0.13f * bumps(round * 1.3f + Vec3f {0.0f, 0.0f, z / radius * 0.5f}, seed);
+        const float     r     = radius * bump * std::sqrt(1.0f - (1.0f - to_end) * (1.0f - to_end));
+        const float     bend  = radius * 0.5f * std::sin(PI * v + static_cast<float>(seed));
+        return Vec3f {round[0] * r + bend, round[1] * r, z};
+    };
+    return create_round_surface(position, 20, 8 + static_cast<int>(3.0f * length / radius), Vec2f {1.0f, 1.0f});
+}
+
+MeshGeometry create_stone(int seed) {
+    const auto position = [&](float u, float v) {
+        const float angle = 2.0f * PI * u;
+        const float side  = std::sin(PI * v);
+        const Vec3f ball {std::cos(angle) * side, std::sin(angle) * side, -std::cos(PI * v)};
+        return ball * (1.0f + 0.16f * bumps(ball * 1.2f, seed) + 0.05f * bumps(ball * 3.0f, seed + 7));
+    };
+    return create_round_surface(position, 28, 18, Vec2f {0.6f, 0.3f});
 }

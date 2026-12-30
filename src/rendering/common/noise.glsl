@@ -43,21 +43,3 @@ float fbm(vec2 p, int octaves) {
 float interleaved_noise(vec2 pixel) {
     return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
 }
-
-float hash_3d(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.zyx + 31.32);
-    return fract((p.x + p.y) * p.z);
-}
-
-float noise_3d(vec3 p) {
-    vec3 cell = floor(p);
-    vec3 f    = p - cell;
-    vec3 u    = f * f * (3.0 - 2.0 * f);
-
-    vec4 low  = vec4(hash_3d(cell), hash_3d(cell + vec3(1.0, 0.0, 0.0)), hash_3d(cell + vec3(0.0, 1.0, 0.0)), hash_3d(cell + vec3(1.0, 1.0, 0.0)));
-    vec4 high = vec4(hash_3d(cell + vec3(0.0, 0.0, 1.0)), hash_3d(cell + vec3(1.0, 0.0, 1.0)), hash_3d(cell + vec3(0.0, 1.0, 1.0)), hash_3d(cell + vec3(1.0, 1.0, 1.0)));
-    vec4 side = mix(low, high, u.z);
-    vec2 edge = mix(side.xy, side.zw, u.y);
-    return mix(edge.x, edge.y, u.x);
-}

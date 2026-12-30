@@ -5,7 +5,7 @@
 
 #include <filesystem>
 
-/** @brief Follows the flames of fires along the view ray of every pixel. */
+/** @brief Computes the flames of fires on a few sheets behind each other. */
 class FireShader : public ShaderProgram {
     public:
     static constexpr GLuint FIRE_BINDING = 13;

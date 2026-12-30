@@ -6,8 +6,8 @@
 /**
  * @brief The flames of a fire that burns at the Transformation of its entity, for example on a campfire or a torch.
  *
- * A single volume that looks right from all sides. It always burns upwards. Sparks and smoke need a ParticleEmitter, light on
- * the surroundings a PointLight.
+ * It is drawn entirely by its shader, on a few sheets that lie behind each other and face the viewer. It always burns upwards.
+ * Sparks and smoke need a ParticleEmitter, light on the surroundings a PointLight.
  */
 class Fire : public ecs::ComponentOf<Fire> {
     public:

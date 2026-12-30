@@ -11,7 +11,7 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 - Reflections of the sky or the whole surroundings on any shape, also of other reflecting objects, see `Reflection`
 - Cameras whose image appears inside the scene and portals, both may see themselves, see `View`, `Display` and `Portal`
 - Fire, smoke and sparks made of particles that only exist on the GPU, see `ParticleEmitter`
-- Fires and jets of engines as glowing volumes, see `Fire` and `JetFlame`
+- Fires and jets of engines, drawn entirely by their shaders, see `Fire` and `JetFlame`
 - Text in the window with `RendererMaster::draw_text()`
 
 ## Build

@@ -109,10 +109,26 @@ void BlockScene::create_materials() {
     paints_[Paint::Orange] = paint_material("orange", 0.0f, 0.28f, "plastic_normal");
     paints_[Paint::Teal]   = paint_material("teal", 0.0f, 0.28f, "plastic_normal");
 
-    auto wood = std::make_unique<PbrMaterial>();
-    wood->set_base_color(ColorComponent(Vec3f {0.10f, 0.055f, 0.03f}));
-    wood->set_roughness(FloatComponent(0.85f));
-    paints_[Paint::Wood] = renderer_.resources().add_material("wood", std::move(wood));
+    auto&          resources = renderer_.resources();
+    const auto     texture   = [&](const std::string& name, ColorSpace space) { return resources.get_texture(name + ".png", space); };
+    ColorComponent glow;
+    glow.set_texture(texture("blocks/charcoal_glow", ColorSpace::Srgb));
+    ColorComponent coal;
+    coal.set_texture(texture("blocks/charcoal", ColorSpace::Srgb));
+    auto charcoal = std::make_unique<PbrMaterial>();
+    charcoal->set_base_color(coal);
+    charcoal->set_emission(glow);
+    charcoal->set_normal_map(texture("blocks/charcoal_normal", ColorSpace::Linear));
+    charcoal->set_roughness(FloatComponent(0.9f));
+    paints_[Paint::Charcoal] = resources.add_material("charcoal", std::move(charcoal));
+
+    ColorComponent rock;
+    rock.set_texture(texture("forest/rock_albedo", ColorSpace::Srgb));
+    auto stone = std::make_unique<PbrMaterial>();
+    stone->set_base_color(rock);
+    stone->set_normal_map(texture("forest/rock_normal", ColorSpace::Linear));
+    stone->set_roughness(FloatComponent(0.9f));
+    paints_[Paint::Stone] = resources.add_material("stone", std::move(stone));
 }
 
 void BlockScene::create_shapes() {
@@ -190,7 +206,7 @@ void BlockScene::create_campfires() {
     add_fireplace(with_volume);
     auto&      ecs  = renderer_.ecs();
     const auto fire = ecs.spawn(true);
-    ecs[fire].assign<Transformation>(with_volume + Vec3f {0.0f, 0.02f, 0.0f});
+    ecs[fire].assign<Transformation>(with_volume);
     ecs[fire].assign<Fire>();
     ecs[fire].get<Fire>()->lean   = Vec3f {0.15f, 0.0f, 0.08f};
     ecs[fire].get<Fire>()->radius = 0.42f;
@@ -203,16 +219,32 @@ void BlockScene::add_fireplace(const Vec3f& center) {
         return center + Vec3f {std::sin(angle * DEG_TO_RAD) * radius, height, std::cos(angle * DEG_TO_RAD) * radius};
     };
 
-    // Logs that lean against each other in a ring of small blocks
-    const auto log = add_shape("Log", create_column(1.0f), Paint::Wood);
-    for (int i = 0; i < 6; ++i) {
-        const float angle = 60.0f * static_cast<float>(i) + 10.0f;
-        place(log, around(angle, 0.48f, 0.04f), {-48.0f, angle + 180.0f, 0.0f}, {0.12f, 0.12f, 0.85f});
+    // Burning logs that lean against each other, on a bed of coals
+    for (int i = 0; i < 7; ++i) {
+        const float variation = std::sin(static_cast<float>(i) * 2.7f);    // from -1 to 1
+        const float length    = 0.88f + 0.1f * variation;
+        const float radius    = 0.058f + 0.014f * std::cos(static_cast<float>(i) * 4.1f);
+        const float angle     = 360.0f / 7.0f * static_cast<float>(i) + 10.0f + 9.0f * variation;
+        const Vec3f position  = around(angle, 0.47f + 0.05f * variation, 0.05f);
+        const Vec3f rotation {-50.0f - 6.0f * variation, angle + 180.0f + 7.0f * variation, 0.0f};
+        place(add_shape("Log", create_log(length, radius, i), Paint::Charcoal), position, rotation);
     }
-    const auto stone = add_shape("Stone", create_column(1.0f), Paint::Metal);
-    for (int i = 0; i < 11; ++i) {
-        const float angle = 360.0f / 11.0f * static_cast<float>(i);
-        place(stone, around(angle, 0.78f, -0.02f), {-90.0f, angle, 0.0f}, {0.27f, 0.22f, 0.2f});
+    const auto coal = add_shape("Coal", create_log(1.0f, 0.35f, 9), Paint::Charcoal);
+    for (int i = 0; i < 70; ++i) {
+        const float angle = 137.5f * static_cast<float>(i);    // spreads them evenly
+        const float size  = 0.075f + 0.03f * std::sin(static_cast<float>(i) * 5.3f);
+        place(coal, around(angle, 0.055f * std::sqrt(static_cast<float>(i)), 0.012f), {12.0f * std::sin(static_cast<float>(i)), angle * 3.0f, angle}, {size, size, size});
+    }
+
+    std::vector<ecs::EntityID> stones;
+    for (int i = 0; i < 4; ++i) {
+        stones.push_back(add_shape("Stone", create_stone(i), Paint::Stone));
+    }
+    for (int i = 0; i < 13; ++i) {
+        const float angle     = 360.0f / 13.0f * static_cast<float>(i);
+        const float variation = std::sin(static_cast<float>(i) * 3.9f);
+        place(stones[static_cast<std::size_t>(i) % stones.size()], around(angle, 0.74f + 0.03f * variation, 0.07f), {0.0f, angle + 25.0f * variation, 0.0f},
+              {0.165f + 0.02f * variation, 0.12f - 0.02f * variation, 0.13f});
     }
 
     add_emitter(campfire_sparks(), center + Vec3f {0.0f, 0.2f, 0.0f});

@@ -20,7 +20,7 @@ class BlockScene {
     ecs::EntityID create_camera(const Vec3f& position, const Vec3f& rotation);
 
     private:
-    enum class Paint { Metal, Orange, Teal, Wood, Silver, Gold };
+    enum class Paint { Metal, Orange, Teal, Charcoal, Stone, Silver, Gold };
 
     void                         create_light();
     void                         create_sea_surface();
@@ -37,7 +37,7 @@ class BlockScene {
     /// Two campfires to compare: the flames of the left one are particles, those of the right one a Fire.
     void                         create_campfires();
 
-    /// Logs in a ring of stones with sparks, smoke and a flickering light, but without flames.
+    /// Glowing logs in a ring of stones with sparks, smoke and a flickering light, but without flames.
     void                         add_fireplace(const Vec3f& center);
 
     /// An engine on a stand that blows over the water.
