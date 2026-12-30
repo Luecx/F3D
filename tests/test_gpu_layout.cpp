@@ -1,18 +1,26 @@
 #include "check.h"
 #include "core/window.h"
 #include "gldata/gpu_instance.h"
+#include "gpu/gpu_fire.h"
 #include "gpu/gpu_foliage_material.h"
 #include "gpu/gpu_frame.h"
 #include "gpu/gpu_glyph.h"
+#include "gpu/gpu_jet_flame.h"
 #include "gpu/gpu_ocean_material.h"
+#include "gpu/gpu_particle.h"
+#include "gpu/gpu_particle_settings.h"
 #include "gpu/gpu_pbr_material.h"
 #include "gpu/gpu_terrain_material.h"
 #include "gpu/gpu_unlit_material.h"
 #include "gpu/gpu_water_material.h"
+#include "rendering/fire/fire_shader.h"
+#include "rendering/jet_flame/jet_flame_shader.h"
 #include "rendering/lit/foliage_shader.h"
 #include "rendering/lit/lit_shader.h"
 #include "rendering/lit/terrain_shader.h"
 #include "rendering/lit/unlit_shader.h"
+#include "rendering/particles/particle_shader.h"
+#include "rendering/particles/particle_simulation_shader.h"
 #include "rendering/text/text_shader.h"
 #include "rendering/water/ocean_shader.h"
 #include "rendering/water/water_shader.h"
@@ -113,6 +121,50 @@ void check_glyphs(const ShaderProgram& shader) {
     CHECK(query(shader, "glyphs[0].color", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuGlyph));
 }
 
+void check_particles(const ShaderProgram& shader) {
+    CHECK(offset(shader, "particles[0].age") == offsetof(GpuParticle, age));
+    CHECK(offset(shader, "particles[0].velocity") == offsetof(GpuParticle, velocity));
+    CHECK(offset(shader, "particles[0].lifetime") == offsetof(GpuParticle, lifetime));
+    CHECK(query(shader, "particles[0].age", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuParticle));
+}
+
+void check_particle_settings(const ShaderProgram& simulation, const ShaderProgram& drawing) {
+    CHECK(offset(simulation, "settings.radius") == offsetof(GpuParticleSettings, radius));
+    CHECK(offset(simulation, "settings.cos_spread") == offsetof(GpuParticleSettings, cos_spread));
+    CHECK(offset(simulation, "settings.drag") == offsetof(GpuParticleSettings, drag));
+    CHECK(offset(simulation, "settings.turbulence") == offsetof(GpuParticleSettings, turbulence));
+    CHECK(offset(simulation, "settings.turbulence_size") == offsetof(GpuParticleSettings, turbulence_size));
+    CHECK(offset(simulation, "settings.speed_variation") == offsetof(GpuParticleSettings, speed_variation));
+    CHECK(offset(simulation, "settings.lifetime_variation") == offsetof(GpuParticleSettings, lifetime_variation));
+    CHECK(offset(drawing, "settings.size_variation") == offsetof(GpuParticleSettings, size_variation));
+    CHECK(offset(drawing, "settings.stretch") == offsetof(GpuParticleSettings, stretch));
+    CHECK(offset(drawing, "settings.fraying") == offsetof(GpuParticleSettings, fraying));
+    CHECK(offset(drawing, "settings.coverage") == offsetof(GpuParticleSettings, coverage));
+    CHECK(offset(drawing, "settings.softness") == offsetof(GpuParticleSettings, softness));
+    CHECK(offset(drawing, "settings.is_flame") == offsetof(GpuParticleSettings, is_flame));
+    CHECK(offset(drawing, "settings.lit") == offsetof(GpuParticleSettings, lit));
+    CHECK(offset(drawing, "settings.keys[0].color") == offsetof(GpuParticleSettings, keys));
+    CHECK(offset(drawing, "settings.keys[0].size") == GLint(offsetof(GpuParticleSettings, keys) + offsetof(GpuParticleKey, size)));
+    CHECK(offset(drawing, "settings.keys[1].time") == GLint(offsetof(GpuParticleSettings, keys) + sizeof(GpuParticleKey) + offsetof(GpuParticleKey, time)));
+}
+
+void check_jet_flames(const ShaderProgram& shader) {
+    CHECK(offset(shader, "jet_flames[0].length") == offsetof(GpuJetFlame, length));
+    CHECK(offset(shader, "jet_flames[0].direction") == offsetof(GpuJetFlame, direction));
+    CHECK(offset(shader, "jet_flames[0].core_color") == offsetof(GpuJetFlame, core_color));
+    CHECK(offset(shader, "jet_flames[0].shock_distance") == offsetof(GpuJetFlame, shock_distance));
+    CHECK(offset(shader, "jet_flames[0].edge_color") == offsetof(GpuJetFlame, edge_color));
+    CHECK(query(shader, "jet_flames[0].length", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuJetFlame));
+}
+
+void check_fires(const ShaderProgram& shader) {
+    CHECK(offset(shader, "fires[0].height") == offsetof(GpuFire, height));
+    CHECK(offset(shader, "fires[0].lean") == offsetof(GpuFire, lean));
+    CHECK(offset(shader, "fires[0].turbulence") == offsetof(GpuFire, turbulence));
+    CHECK(offset(shader, "fires[0].intensity") == offsetof(GpuFire, intensity));
+    CHECK(query(shader, "fires[0].height", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuFire));
+}
+
 void check_frame(const ShaderProgram& shader) {
     CHECK(offset(shader, "Frame.view_projection") == offsetof(GpuFrame, view_projection));
     CHECK(offset(shader, "Frame.inverse_view_projection") == offsetof(GpuFrame, inverse_view_projection));
@@ -170,6 +222,11 @@ int main() {
     WaterShader   water;
     OceanShader   ocean;
     TextShader    text;
+
+    ParticleSimulationShader particle_simulation;
+    ParticleShader           particles;
+    JetFlameShader           jet_flame;
+    FireShader               fire;
     CHECK(lit.init(F3D_SHADER_DIRECTORY));
     CHECK(unlit.init(F3D_SHADER_DIRECTORY));
     CHECK(terrain.init(F3D_SHADER_DIRECTORY));
@@ -177,6 +234,10 @@ int main() {
     CHECK(water.init(F3D_SHADER_DIRECTORY));
     CHECK(ocean.init(F3D_SHADER_DIRECTORY));
     CHECK(text.init(F3D_SHADER_DIRECTORY));
+    CHECK(particle_simulation.init(F3D_SHADER_DIRECTORY));
+    CHECK(particles.init(F3D_SHADER_DIRECTORY));
+    CHECK(jet_flame.init(F3D_SHADER_DIRECTORY));
+    CHECK(fire.init(F3D_SHADER_DIRECTORY));
     check_instances(lit);
     check_pbr_materials(lit);
     check_unlit_materials(unlit);
@@ -185,6 +246,11 @@ int main() {
     check_water_materials(water);
     check_ocean_materials(ocean);
     check_glyphs(text);
+    check_particles(particle_simulation);
+    check_particles(particles);
+    check_particle_settings(particle_simulation, particles);
+    check_jet_flames(jet_flame);
+    check_fires(fire);
     check_frame(lit);
 
     ShaderProgram broken;

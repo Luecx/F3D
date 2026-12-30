@@ -20,6 +20,9 @@ MeshGeometry create_arch(const Vec3f& size, float side);
 /// A round column along the z axis. The origin is the center of its end.
 MeshGeometry create_column(float height);
 
+/// The bell of an engine. It opens along z up to the origin, the center of the opening with the given radius.
+MeshGeometry create_nozzle(float length, float radius);
+
 /// Between a cube and a ball: a soft body with its center at the origin. Its surface has very light, wide bumps
 /// like sheet metal. They are part of the mesh, because the 8 bits of a normal map are too coarse for a mirror.
 MeshGeometry create_body(const Vec3f& size);

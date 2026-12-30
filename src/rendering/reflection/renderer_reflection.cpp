@@ -41,7 +41,8 @@ std::uint64_t describe_clouds(const Environment& environment, float time) {
 }    // namespace
 
 bool RendererReflection::init(const std::filesystem::path& shader_directory) {
-    return renderer_sky_.init(shader_directory, true) && renderer_water_.init(shader_directory, true);
+    return renderer_sky_.init(shader_directory, true) && renderer_water_.init(shader_directory, true) && renderer_jet_flame_.init(shader_directory, true)
+           && renderer_fire_.init(shader_directory, true) && renderer_particles_.init(shader_directory, true);
 }
 
 void RendererReflection::render(RenderScene& scene, const Environment& environment, const Vec3f& background, float time) {
@@ -113,6 +114,9 @@ void RendererReflection::render_faces(ReflectionMap& map, int count, const Rende
             renderer_sky_.render(framebuffer);
         }
         renderer_water_.render(scene, frustum, framebuffer);
+        renderer_fire_.render(scene, framebuffer);
+        renderer_jet_flame_.render(scene, framebuffer);
+        renderer_particles_.render(scene, position, framebuffer);
     }
     map.update_mipmaps();
 }

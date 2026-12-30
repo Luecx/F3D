@@ -10,6 +10,8 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 - An ocean whose waves are real geometry, divided on the GPU by the distance to the camera, with foam on crests and shores, see `OceanMaterial`
 - Reflections of the sky or the whole surroundings on any shape, also of other reflecting objects, see `Reflection`
 - Cameras whose image appears inside the scene and portals, both may see themselves, see `View`, `Display` and `Portal`
+- Fire, smoke and sparks made of particles that only exist on the GPU, see `ParticleEmitter`
+- Fires and jets of engines as glowing volumes, see `Fire` and `JetFlame`
 - Text in the window with `RendererMaster::draw_text()`
 
 ## Build
@@ -21,7 +23,7 @@ GLFW is downloaded if it is not installed. Works with GCC on Linux and MinGW on 
 cmake -S . -B build
 cmake --build build -j
 ./build/F3D                                   # example, see src/main.cpp
-./build/examples/blocks/F3D_Blocks            # blocks above the sea with a display and portals, see examples/blocks
+./build/examples/blocks/F3D_Blocks            # blocks above the sea with a display, portals, campfires and an engine, see examples/blocks
 ./build/examples/forest/F3D_Forest            # forest with a river, see examples/forest
 ./build/examples/race/F3D_Race                # racing game with one track, see examples/race
 ctest --test-dir build --output-on-failure
@@ -70,7 +72,7 @@ Each layer only knows the ones below it.
 | --- | --- |
 | `rendering` | `RendererMaster` and one folder per renderer with its shaders |
 | `scene`, `gpu`, `profiling` | What is drawn in a frame, its layout on the GPU and what it costs |
-| `components`, `lighting`, `camera`, `views` | ECS components |
+| `components`, `lighting`, `camera`, `views`, `particles` | ECS components |
 | `resources`, `material` | Loading and sharing of files, materials and their GPU buffers |
 | `gldata` | Owns all OpenGL objects, the only place that calls `gl*` |
 | `ecs`, `math`, `logging`, `core` | Foundation |

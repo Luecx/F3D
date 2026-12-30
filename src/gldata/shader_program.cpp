@@ -59,6 +59,11 @@ ShaderProgram& ShaderProgram::tess_eval_file(const std::string& file) {
     return *this;
 }
 
+ShaderProgram& ShaderProgram::compute_file(const std::string& file) {
+    files_[GL_COMPUTE_SHADER] = file;
+    return *this;
+}
+
 ShaderProgram& ShaderProgram::define(const std::string& name, int value) {
     defines_[name] = std::to_string(value);
     return *this;
@@ -89,7 +94,7 @@ ShaderProgram& ShaderProgram::compile() {
         glGetProgramiv(id(), GL_LINK_STATUS, &linked);
         created_ = linked == GL_TRUE;
         if (!created_) {
-            logging::log(logging::RENDER, logging::ERROR, "Failed to link shader " + files_[GL_VERTEX_SHADER] + ":\n" + program_log(id()));
+            logging::log(logging::RENDER, logging::ERROR, "Failed to link shader " + files_.begin()->second + ":\n" + program_log(id()));
         }
     }
 
@@ -114,6 +119,11 @@ void ShaderProgram::bind() const {
 
 void ShaderProgram::unbind() const {
     glUseProgram(0);
+}
+
+void ShaderProgram::dispatch(int groups) const {
+    glDispatchCompute(static_cast<GLuint>(groups), 1, 1);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 }
 
 int ShaderProgram::get_uniform_location(const std::string& name) const {

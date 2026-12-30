@@ -25,6 +25,9 @@ class ShaderProgram : public GLData {
     ShaderProgram& tess_control_file(const std::string& file);
     ShaderProgram& tess_eval_file(const std::string& file);
 
+    /// Has to be the only file of its program.
+    ShaderProgram& compute_file(const std::string& file);
+
     /// Adds `#define name value` to all files, so that C++ and GLSL share one constant.
     ShaderProgram& define(const std::string& name, int value);
 
@@ -45,6 +48,9 @@ class ShaderProgram : public GLData {
 
     void bind() const override;
     void unbind() const override;
+
+    /// Starts groups of the active compute shader. Everything after it sees what they write into storage buffers.
+    void dispatch(int groups) const;
 
     protected:
     /// Called after linking. Override it to look up uniforms.

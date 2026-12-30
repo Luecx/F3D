@@ -11,6 +11,9 @@
 #include "material/pbr_material.h"
 #include "material/unlit_material.h"
 #include "math/transformation.h"
+#include "particles/fire.h"
+#include "particles/jet_flame.h"
+#include "particles/particle_emitter.h"
 #include "rendering/renderer_master.h"
 #include "scene/camera_view.h"
 #include "test_window.h"
@@ -757,6 +760,95 @@ void text_appears_at_its_place_for_one_frame() {
     CHECK(scene.bright_pixels(0, 0, WIDTH, HEIGHT) == 0);
 }
 
+/// Glowing particles that stay where they are born, for one second.
+ParticleSettings still_particles() {
+    ParticleSettings settings;
+    settings.rate               = 60.0f;
+    settings.lifetime           = 1.0f;
+    settings.lifetime_variation = 0.0f;
+    settings.speed              = 0.0f;
+    const Vec4f white {1.0f, 1.0f, 1.0f, 1.0f};
+    settings.keys = {ParticleKey {0.0f, 2.0f, white}, ParticleKey {0.3f, 2.0f, white}, ParticleKey {0.6f, 2.0f, white}, ParticleKey {1.0f, 2.0f, white}};
+    return settings;
+}
+
+void particles_live_as_long_as_they_should() {
+    TestScene  scene;
+    const auto emitter = scene.spawn_with(Transformation());
+    scene.ecs()[emitter].assign<ParticleEmitter>(still_particles());
+    scene.renderer.set_time(5.0);
+    scene.render("particles_start");
+    CHECK(scene.brightness(0.0f, 0.0f) == 0);
+
+    scene.renderer.set_time(5.5);
+    scene.render("particles");
+    CHECK(scene.brightness(0.0f, 0.0f) > 500);
+    CHECK(scene.brightness(0.9f, 0.9f) == 0);
+
+    scene.ecs()[emitter].get<ParticleEmitter>()->enabled = false;
+    scene.renderer.set_time(6.0);
+    scene.render("particles_last");
+    CHECK(scene.brightness(0.0f, 0.0f) > 500);    // the existing ones live on
+    scene.renderer.set_time(6.6);
+    scene.render("particles_gone");
+    CHECK(scene.brightness(0.0f, 0.0f) == 0);
+}
+
+void particles_move_with_their_speed() {
+    TestScene        scene;
+    ParticleSettings settings = still_particles();
+    settings.rate             = 1000.0f;
+    settings.speed            = 4.0f;
+    settings.speed_variation  = 0.0f;
+    settings.spread_deg       = 0.0f;
+    settings.direction        = Vec3f {1.0f, 0.0f, 0.0f};
+    for (ParticleKey& key : settings.keys) {
+        key.size = 0.5f;
+    }
+    scene.ecs()[scene.spawn_with(Transformation())].assign<ParticleEmitter>(settings);
+    scene.renderer.set_time(0.0);
+    scene.render("particles_moving_start");
+    scene.renderer.set_time(0.5);
+    scene.render("particles_moving");
+    CHECK(scene.brightness(0.05f, 0.0f) > 300);    // the row starts at the emitter and has reached x = 2
+    CHECK(scene.brightness(0.15f, 0.0f) > 300);
+    CHECK(scene.brightness(-0.15f, 0.0f) == 0);
+    CHECK(scene.brightness(0.6f, 0.0f) == 0);
+}
+
+void fire_burns_upwards() {
+    TestScene  scene;
+    const auto id = scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, 0.0f}));
+    scene.ecs()[id].assign<Fire>();
+    scene.render("fire");
+    const auto color = scene.pixel(0.0f, 0.06f);
+    CHECK(color[0] > 150 && color[0] > color[2] + 60);
+    CHECK(scene.brightness(0.0f, -0.05f) == 0);
+    CHECK(scene.brightness(0.3f, 0.06f) == 0);
+
+    scene.ecs()[id].get<Fire>()->enabled = false;
+    scene.render("fire_out");
+    CHECK(scene.brightness(0.0f, 0.06f) == 0);
+}
+
+void walls_hide_particles_and_jets() {
+    TestScene scene;
+    scene.ecs()[scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, -2.0f}))].assign<ParticleEmitter>(still_particles());
+    const auto jet = scene.spawn_with(Transformation(Vec3f {-1.0f, 0.0f, -2.0f}, Vec3f {0.0f, 90.0f, 0.0f}));
+    scene.ecs()[jet].assign<JetFlame>();
+    scene.ecs()[scene.spawn_with(Transformation(Vec3f {0.0f, -0.5f, -2.0f}))].assign<Fire>();
+    auto&      walls = scene.add_model(scene.quad(unlit(Vec3f {0.0f, 0.0f, 0.0f})));
+    const auto wall  = walls.add(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {8.0f, 8.0f, 1.0f});
+    scene.renderer.set_time(0.0);
+    scene.render("particles_hidden_start");
+    scene.renderer.set_time(0.5);
+    scene.render("particles_hidden");
+    CHECK(scene.brightness(0.0f, 0.0f) == 0);
+    walls.set_transform(wall, Vec3f {0.0f, 0.0f, -6.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {8.0f, 8.0f, 1.0f});
+    scene.render("particles_visible");
+    CHECK(scene.brightness(0.0f, 0.0f) > 500);
+}
+
 void profile_lists_passes_and_shaders() {
     TestScene scene;
     auto&     quads = scene.add_model(scene.quad(pbr(Vec3f {1.0f, 1.0f, 1.0f})));
@@ -822,6 +914,10 @@ int main() {
     text_appears_at_its_place_for_one_frame();
     ambient_occlusion_darkens_only_ambient_light();
     image_does_not_depend_on_previous_sizes();
+    particles_live_as_long_as_they_should();
+    particles_move_with_their_speed();
+    fire_burns_upwards();
+    walls_hide_particles_and_jets();
     profile_lists_passes_and_shaders();
     return check::result();
 }

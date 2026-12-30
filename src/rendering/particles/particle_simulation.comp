@@ -1,0 +1,79 @@
+#version 460 core
+
+#include "particle.glsl"
+
+layout(local_size_x = PARTICLE_GROUP_SIZE) in;
+
+layout(std430, binding = PARTICLE_BINDING) buffer ParticleBuffer {
+    Particle particles[];
+};
+
+uniform float u_delta;      // length of this step
+uniform float u_time;       // at its end, moves the swirls
+uniform int   u_seed;       // different in every step
+uniform int   u_first_slot; // of the new particles
+uniform int   u_new_count;
+
+const float TWO_PI = 6.28318530718;
+
+// Swirling air. The sum of such sines has no sources and sinks, so it never squeezes the particles together.
+vec3 swirl(vec3 p) {
+    return vec3(sin(p.z) + cos(p.y), sin(p.x) + cos(p.z), sin(p.y) + cos(p.x));
+}
+
+vec3 turbulence(vec3 position) {
+    const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
+    vec3       p    = position * TWO_PI / settings.turbulence_size;
+    return 0.5 * swirl(p + vec3(0.7, -1.9, 0.4) * u_time) + 0.35 * swirl(TURN * p * 2.3 + vec3(-2.1, -3.3, 1.7) * u_time);
+}
+
+void move(inout Particle particle, float delta) {
+    vec3 acceleration = settings.acceleration;
+    if (settings.turbulence > 0.0) {
+        acceleration += settings.turbulence * turbulence(particle.position);
+    }
+    particle.velocity += acceleration * delta;
+    particle.velocity = mix(settings.wind, particle.velocity, exp(-settings.drag * delta));
+    particle.position += particle.velocity * delta;
+    particle.age += delta;
+}
+
+Particle create(inout uint seed) {
+    vec3 up      = settings.direction;
+    vec3 side    = normalize(cross(up, abs(up.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 forward = cross(side, up);
+
+    float place_angle = TWO_PI * next_random(seed);
+    float distance    = settings.radius * sqrt(next_random(seed));
+    float turn        = TWO_PI * next_random(seed);
+    float cos_tilt    = mix(1.0, settings.cos_spread, next_random(seed));
+    float sin_tilt    = sqrt(max(1.0 - cos_tilt * cos_tilt, 0.0));
+
+    Particle particle;
+    particle.position = settings.position + distance * (cos(place_angle) * side + sin(place_angle) * forward);
+    particle.velocity = up * cos_tilt + (cos(turn) * side + sin(turn) * forward) * sin_tilt;
+    particle.velocity *= settings.speed * varied(next_random(seed), settings.speed_variation);
+    particle.lifetime = settings.lifetime * varied(next_random(seed), settings.lifetime_variation);
+    particle.age      = 0.0;
+    return particle;
+}
+
+void main() {
+    int capacity = particles.length();
+    int slot     = int(gl_GlobalInvocationID.x);
+    if (slot >= capacity) {
+        return;
+    }
+    int order = (slot - u_first_slot + capacity) % capacity;
+    if (order < u_new_count) {
+        uint seed = uint(slot) * 1973u + uint(u_seed) * 9277u;
+        // Spread over the whole step, otherwise fast particles would come in clouds.
+        Particle particle = create(seed);
+        move(particle, u_delta * (1.0 - (float(order) + next_random(seed)) / float(u_new_count)));
+        particles[slot] = particle;
+    } else if (particles[slot].age < particles[slot].lifetime) {
+        Particle particle = particles[slot];
+        move(particle, u_delta);
+        particles[slot] = particle;
+    }
+}

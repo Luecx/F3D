@@ -18,7 +18,7 @@
 - One class, one job. Loading, holding and drawing are separate.
 - Inheritance only for things that can replace each other, otherwise composition.
 - Dependencies come in through the constructor. No singletons.
-- ECS components hold data, logic lives in systems. Exceptions: `Instances` owns its instance buffer, a light its shadow map, a `Reflection` its cube map, a `View` its images.
+- ECS components hold data, logic lives in systems. Exceptions: `Instances` owns its instance buffer, a light its shadow map, a `Reflection` its cube map, a `View` its images, a `ParticleEmitter` its particles.
 - Instances only change through functions such as `set_transform()`. A mutable reference would hide the change from the renderer.
 
 ## OpenGL and threads

@@ -20,7 +20,11 @@
 #include "antialiasing/renderer_antialiasing.h"
 #include "depth/renderer_depth.h"
 #include "light_shafts/renderer_light_shafts.h"
+#include "fire/renderer_fire.h"
+#include "jet_flame/renderer_jet_flame.h"
 #include "lit/renderer_lit.h"
+#include "particles/particle_simulation.h"
+#include "particles/renderer_particles.h"
 #include "reflection/renderer_reflection.h"
 #include "shadow/renderer_shadow.h"
 #include "sky/renderer_sky.h"
@@ -72,7 +76,7 @@ class RendererMaster {
         render_scale_ = scale;
     }
 
-    /// The time that moves water and clouds, in seconds. run() advances it.
+    /// The time that moves water, clouds and particles, in seconds. run() advances it.
     void set_time(double time) {
         time_ = time;
     }
@@ -159,6 +163,10 @@ class RendererMaster {
     std::unique_ptr<RendererSky>              renderer_sky_;
     std::unique_ptr<RendererWater>            renderer_water_;
     std::unique_ptr<RendererLightShafts>      renderer_light_shafts_;
+    std::unique_ptr<ParticleSimulation>       particle_simulation_;
+    std::unique_ptr<RendererJetFlame>         renderer_jet_flame_;
+    std::unique_ptr<RendererFire>             renderer_fire_;
+    std::unique_ptr<RendererParticles>        renderer_particles_;
     std::unique_ptr<RendererTransparent>      renderer_transparent_;
     std::unique_ptr<RendererTonemapping>      renderer_tonemapping_;
     std::unique_ptr<RendererTonemapping>      renderer_view_tonemapping_;    ///< Finishes the images of views.

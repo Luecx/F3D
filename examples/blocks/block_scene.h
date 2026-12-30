@@ -1,6 +1,7 @@
 #pragma once
 
 #include "math/mat.h"
+#include "particles/particle_settings.h"
 #include "rendering/renderer_master.h"
 
 #include <array>
@@ -19,7 +20,7 @@ class BlockScene {
     ecs::EntityID create_camera(const Vec3f& position, const Vec3f& rotation);
 
     private:
-    enum class Paint { Metal, Orange, Teal, Silver, Gold };
+    enum class Paint { Metal, Orange, Teal, Wood, Silver, Gold };
 
     void                         create_light();
     void                         create_sea_surface();
@@ -32,6 +33,18 @@ class BlockScene {
     /// Two bodies of polished metal that mirror everything around them, also each other.
     void                         create_polished_bodies();
     void                         add_polished_body(Paint paint, const Vec3f& color, const Vec3f& position, const Vec3f& size, float yaw);
+
+    /// Two campfires to compare: the flames of the left one are particles, those of the right one a Fire.
+    void                         create_campfires();
+
+    /// Logs in a ring of stones with sparks, smoke and a flickering light, but without flames.
+    void                         add_fireplace(const Vec3f& center);
+
+    /// An engine on a stand that blows over the water.
+    void                         create_engine();
+
+    /// @param rotation Turns the direction of the particles.
+    void                         add_emitter(const ParticleSettings& settings, const Vec3f& position, const Vec3f& rotation = {0.0f, 0.0f, 0.0f});
 
     /// A camera and a large screen that shows its image. The camera sees the screen, too.
     void                         create_display();
@@ -47,7 +60,7 @@ class BlockScene {
 
     /// An entity for all instances of one shape in one color.
     ecs::EntityID                add_shape(const std::string& name, MeshGeometry geometry, Paint paint);
-    void                         place(ecs::EntityID shape, const Vec3f& position, const Vec3f& rotation = {0.0f, 0.0f, 0.0f});
+    void                         place(ecs::EntityID shape, const Vec3f& position, const Vec3f& rotation = {0.0f, 0.0f, 0.0f}, const Vec3f& scale = {1.0f, 1.0f, 1.0f});
 
     /// @param position The corner with the smallest coordinates.
     void                         add_block(Paint paint, const Vec3f& position, const Vec3f& size, const Vec3f& rotation = {0.0f, 0.0f, 0.0f});

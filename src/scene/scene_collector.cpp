@@ -46,6 +46,25 @@ RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& viewer) {
     scene.directional_lights = collect_lights<DirectionalLight>(ecs, config::MAX_DIRECTIONAL_LIGHTS);
     scene.spot_lights        = collect_lights<SpotLight>(ecs, config::MAX_SPOT_LIGHTS);
     scene.point_lights       = collect_lights<PointLight>(ecs, config::MAX_POINT_LIGHTS);
+    for (auto& entity : ecs.each<ParticleEmitter, Transformation>()) {
+        auto* emitter = entity.get<ParticleEmitter>();
+        emitter->update(*entity.get<Transformation>());
+        scene.particle_emitters.push_back(emitter);
+    }
+    for (auto& entity : ecs.each<JetFlame, Transformation>()) {
+        auto* flame = entity.get<JetFlame>();
+        if (flame->enabled) {
+            flame->update(*entity.get<Transformation>());
+            scene.jet_flames.push_back(flame);
+        }
+    }
+    for (auto& entity : ecs.each<Fire, Transformation>()) {
+        auto* fire = entity.get<Fire>();
+        if (fire->enabled) {
+            fire->update(*entity.get<Transformation>());
+            scene.fires.push_back(fire);
+        }
+    }
     return scene;
 }
 

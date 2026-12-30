@@ -22,6 +22,9 @@ class GLState {
     /// Mixes the new color with the existing one by its alpha.
     static void enable_alpha_blending();
 
+    /// Adds the new color and hides the existing one by the alpha of the new one. Alpha 0 only adds light.
+    static void enable_premultiplied_blending();
+
     /// Draws only the edges of all triangles.
     static void set_wireframe(bool enabled);
 };

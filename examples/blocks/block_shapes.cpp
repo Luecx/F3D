@@ -224,6 +224,46 @@ MeshGeometry create_column(float height) {
     return extrude(polygon, height);
 }
 
+MeshGeometry create_nozzle(float length, float radius) {
+    constexpr int   SIDES     = 48;
+    constexpr int   STEPS     = 12;
+    constexpr float THICKNESS = 0.03f;
+    constexpr float THROAT    = 0.45f;    // relative to the opening
+
+    // Outside from the throat to the opening, then inside back again. x is the distance to the axis.
+    std::vector<Vec2f> profile;
+    for (int i = 0; i <= STEPS; ++i) {
+        const float t = static_cast<float>(i) / STEPS;
+        profile.push_back({radius * (THROAT + (1.0f - THROAT) * std::sqrt(t)), length * (t - 1.0f)});
+    }
+    for (int i = STEPS; i >= 0; --i) {
+        profile.push_back({profile[static_cast<std::size_t>(i)][0] - THICKNESS, profile[static_cast<std::size_t>(i)][1]});
+    }
+
+    MeshBuilder builder;
+    builder.set_slot("Block");
+    float along = 0.0f;
+    for (std::size_t i = 0; i + 1 < profile.size(); ++i) {
+        const Vec2f                step = profile[i + 1] - profile[i];
+        const Vec2f                normal = Vec2f {step[1], -step[0]}.normalised();
+        std::vector<std::uint32_t> vertices;
+        for (int side = 0; side <= SIDES; ++side) {
+            const float turn  = static_cast<float>(side) / SIDES;
+            const float x     = std::cos(2.0f * PI * turn);
+            const float y     = std::sin(2.0f * PI * turn);
+            for (const Vec2f& point : {profile[i], profile[i + 1]}) {
+                const float v = &point == &profile[i] ? along : along + step.length();
+                vertices.push_back(builder.add_vertex(Vec3f {x * point[0], y * point[0], point[1]}, Vec3f {x * normal[0], y * normal[0], normal[1]}, Vec2f {4.0f * turn, v}));
+            }
+        }
+        for (std::size_t side = 0; side < SIDES; ++side) {
+            builder.add_quad(vertices[2 * side], vertices[2 * side + 2], vertices[2 * side + 3], vertices[2 * side + 1]);
+        }
+        along += step.length();
+    }
+    return builder.finish();
+}
+
 MeshGeometry create_body(const Vec3f& size) {
     constexpr int   STEPS = 96;      // per side of the cube
     constexpr float POWER = 3.4f;    // 2 is a ball, larger numbers come closer to a cube

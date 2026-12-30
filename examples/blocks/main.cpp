@@ -42,8 +42,10 @@ int main(int argument_count, char** arguments) {
         return 0;
     }
 
-    renderer.set_time(12.0);
     renderer.resources().finish_loading();
+    renderer.set_time(4.0);
+    renderer.render_frame();    // the particles start here and have some seconds to spread
+    renderer.set_time(12.0);
     for (int i = 0; i < 12; ++i) {
         renderer.render_frame();    // every frame adds a level to a display that sees itself
     }

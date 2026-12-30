@@ -1,6 +1,7 @@
 // What rivers and the ocean have in common: how water shows the ground, mirrors the scene and shines in the sun.
 // They only differ in how they move and where they foam. For fragment shaders, needs bindless.glsl.
 
+#include "../common/depth.glsl"
 #include "../common/lighting.glsl"
 #include "../common/sky.glsl"
 
@@ -18,17 +19,8 @@ vec3 scene_position(vec2 uv) {
     return position.xyz / position.w;
 }
 
-// The projection turns the distance w into the depth scale + offset / w.
-vec2 depth_projection() {
-    vec4  z     = vec4(frame.view_projection[0][2], frame.view_projection[1][2], frame.view_projection[2][2], frame.view_projection[3][2]);
-    vec4  w     = vec4(frame.view_projection[0][3], frame.view_projection[1][3], frame.view_projection[2][3], frame.view_projection[3][3]);
-    float scale = dot(z.xyz, w.xyz) / max(dot(w.xyz, w.xyz), 1e-6);
-    return vec2(scale, z.w - scale * w.w);
-}
-
 float scene_distance(vec2 uv, vec2 projection) {
-    float depth = textureLod(u_scene_depth, uv, 0.0).r * 2.0 - 1.0;
-    return projection.y / min(depth - projection.x, -1e-6);
+    return distance_of_depth(textureLod(u_scene_depth, uv, 0.0).r, projection);
 }
 
 // ---- small waves

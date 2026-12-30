@@ -106,6 +106,10 @@ void RendererMaster::render_frame() {
         renderer_shadow_->render(scene);
     }
     {
+        const ProfilerScope scope(*profiler_, "Particle simulation");
+        particle_simulation_->advance_to(time_, scene);
+    }
+    {
         const ProfilerScope scope(*profiler_, "Reflections");
         renderer_reflection_->render(scene, environment_, background_, static_cast<float>(time_));
     }
@@ -199,6 +203,15 @@ void RendererMaster::render_scene(const CameraView& camera, RenderScene& scene, 
         const ProfilerScope scope(*profiler_, "Light shafts");
         renderer_light_shafts_->render(*main_fbo_);
     }
+    if (!scene.fires.empty()) {
+        const ProfilerScope scope(*profiler_, "Fire");
+        renderer_fire_->render(scene, *main_fbo_);
+    }
+    if (!scene.jet_flames.empty() || !scene.particle_emitters.empty()) {
+        const ProfilerScope scope(*profiler_, "Particles");
+        renderer_jet_flame_->render(scene, *main_fbo_);
+        renderer_particles_->render(scene, camera.position, *main_fbo_);
+    }
     {
         const ProfilerScope scope(*profiler_, "Transparent");
         GLState::set_wireframe(passes.wireframe);
@@ -274,6 +287,10 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
     renderer_sky_               = std::make_unique<RendererSky>();
     renderer_water_             = std::make_unique<RendererWater>(*profiler_);
     renderer_light_shafts_      = std::make_unique<RendererLightShafts>(*profiler_);
+    particle_simulation_        = std::make_unique<ParticleSimulation>();
+    renderer_jet_flame_         = std::make_unique<RendererJetFlame>(*profiler_);
+    renderer_fire_              = std::make_unique<RendererFire>(*profiler_);
+    renderer_particles_         = std::make_unique<RendererParticles>(*profiler_);
     renderer_transparent_       = std::make_unique<RendererTransparent>(*profiler_);
     renderer_tonemapping_       = std::make_unique<RendererTonemapping>();
     renderer_view_tonemapping_  = std::make_unique<RendererTonemapping>();
@@ -281,7 +298,8 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
     renderer_text_              = std::make_unique<RendererText>();
     return renderer_shadow_->init(shader_directory) && renderer_depth_->init(shader_directory) && renderer_ambient_occlusion_->init(shader_directory)
            && renderer_lit_->init(shader_directory) && renderer_reflection_->init(shader_directory) && renderer_sky_->init(shader_directory)
-           && renderer_water_->init(shader_directory) && renderer_light_shafts_->init(shader_directory) && renderer_transparent_->init(shader_directory)
+           && renderer_water_->init(shader_directory) && renderer_light_shafts_->init(shader_directory) && particle_simulation_->init(shader_directory)
+           && renderer_jet_flame_->init(shader_directory) && renderer_fire_->init(shader_directory) && renderer_particles_->init(shader_directory) && renderer_transparent_->init(shader_directory)
            && renderer_tonemapping_->init(shader_directory) && renderer_view_tonemapping_->init(shader_directory, true) && renderer_antialiasing_->init(shader_directory)
            && renderer_text_->init(shader_directory, std::filesystem::path(F3D_ASSET_DIRECTORY) / "fonts/dejavu_sans_mono.png");
 }

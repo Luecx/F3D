@@ -6,16 +6,24 @@
 #include "components/instances.h"
 #include "components/model_component.h"
 #include "lighting/directional_light.h"
+#include "lighting/light_flicker.h"
+#include "lighting/light_flicker_system.h"
+#include "lighting/point_light.h"
 #include "lighting/reflection.h"
 #include "material/ocean_material.h"
 #include "material/pbr_material.h"
 #include "material/unlit_material.h"
 #include "math/compose_transform.h"
 #include "math/transformation.h"
+#include "particle_effects.h"
+#include "particles/fire.h"
+#include "particles/jet_flame.h"
+#include "particles/particle_emitter.h"
 #include "views/display.h"
 #include "views/portal.h"
 #include "views/view.h"
 
+#include <cmath>
 #include <memory>
 
 BlockScene::BlockScene(RendererMaster& renderer)
@@ -28,6 +36,8 @@ void BlockScene::create() {
     create_shapes();
     create_shore();
     create_polished_bodies();
+    create_campfires();
+    create_engine();
     create_display();
     create_portals();
 }
@@ -98,6 +108,11 @@ void BlockScene::create_materials() {
     paints_[Paint::Metal]  = paint_material("metal", 1.0f, 0.32f);
     paints_[Paint::Orange] = paint_material("orange", 0.0f, 0.28f, "plastic_normal");
     paints_[Paint::Teal]   = paint_material("teal", 0.0f, 0.28f, "plastic_normal");
+
+    auto wood = std::make_unique<PbrMaterial>();
+    wood->set_base_color(ColorComponent(Vec3f {0.10f, 0.055f, 0.03f}));
+    wood->set_roughness(FloatComponent(0.85f));
+    paints_[Paint::Wood] = renderer_.resources().add_material("wood", std::move(wood));
 }
 
 void BlockScene::create_shapes() {
@@ -163,6 +178,87 @@ void BlockScene::add_polished_body(Paint paint, const Vec3f& color, const Vec3f&
     place(body, position, {0.0f, yaw, 0.0f});
     renderer_.ecs()[body].assign<Reflection>(ReflectionSource::World);
     renderer_.ecs()[body].get<Reflection>()->resolution = 512;
+}
+
+void BlockScene::create_campfires() {
+    const Vec3f with_particles {-8.5f, 2.0f, 7.5f};    // on one of the loose plates
+    add_fireplace(with_particles);
+    add_emitter(campfire_flames(), with_particles + Vec3f {0.0f, 0.2f, 0.0f});
+
+    const Vec3f with_volume {-3.5f, 2.0f, 9.5f};
+    add_block(Paint::Metal, {-5.0f, 1.0f, 8.0f}, {3.0f, 1.0f, 3.0f});
+    add_fireplace(with_volume);
+    auto&      ecs  = renderer_.ecs();
+    const auto fire = ecs.spawn(true);
+    ecs[fire].assign<Transformation>(with_volume + Vec3f {0.0f, 0.02f, 0.0f});
+    ecs[fire].assign<Fire>();
+    ecs[fire].get<Fire>()->lean   = Vec3f {0.15f, 0.0f, 0.08f};
+    ecs[fire].get<Fire>()->radius = 0.42f;
+    ecs.create_system<LightFlickerSystem>();
+}
+
+void BlockScene::add_fireplace(const Vec3f& center) {
+    constexpr float DEG_TO_RAD = 3.14159265f / 180.0f;
+    const auto      around = [&](float angle, float radius, float height) {
+        return center + Vec3f {std::sin(angle * DEG_TO_RAD) * radius, height, std::cos(angle * DEG_TO_RAD) * radius};
+    };
+
+    // Logs that lean against each other in a ring of small blocks
+    const auto log = add_shape("Log", create_column(1.0f), Paint::Wood);
+    for (int i = 0; i < 6; ++i) {
+        const float angle = 60.0f * static_cast<float>(i) + 10.0f;
+        place(log, around(angle, 0.48f, 0.04f), {-48.0f, angle + 180.0f, 0.0f}, {0.12f, 0.12f, 0.85f});
+    }
+    const auto stone = add_shape("Stone", create_column(1.0f), Paint::Metal);
+    for (int i = 0; i < 11; ++i) {
+        const float angle = 360.0f / 11.0f * static_cast<float>(i);
+        place(stone, around(angle, 0.78f, -0.02f), {-90.0f, angle, 0.0f}, {0.27f, 0.22f, 0.2f});
+    }
+
+    add_emitter(campfire_sparks(), center + Vec3f {0.0f, 0.2f, 0.0f});
+    add_emitter(campfire_smoke(), center + Vec3f {0.0f, 1.2f, 0.0f});
+
+    auto&      ecs   = renderer_.ecs();
+    const auto light = ecs.spawn(true);
+    ecs[light].assign<Transformation>(center + Vec3f {0.0f, 0.9f, 0.0f});
+    ecs[light].assign<PointLight>();
+    ecs[light].get<PointLight>()->color  = Vec3f {1.0f, 0.45f, 0.12f};
+    ecs[light].get<PointLight>()->radius = 7.0f;
+    ecs[light].assign<LightFlicker>();
+    ecs[light].get<LightFlicker>()->intensity = 14.0f;
+    ecs[light].get<PointLight>()->intensity   = 14.0f;
+}
+
+void BlockScene::create_engine() {
+    const Vec3f opening {6.4f, 3.3f, 10.5f};
+    const Vec3f along_x {0.0f, 90.0f, 0.0f};    // turns the z axis into the direction of the jet
+    add_block(Paint::Metal, {2.0f, 1.0f, 9.0f}, {4.0f, 1.0f, 3.0f});
+    add_block(Paint::Orange, {3.5f, 2.0f, 10.0f}, {1.0f, 1.0f, 1.0f});
+    place(add_shape("Engine", create_column(2.0f), Paint::Teal), opening - Vec3f {2.8f, 0.0f, 0.0f}, along_x);
+    place(add_shape("Nozzle", create_nozzle(0.9f, 0.5f), Paint::Metal), opening, along_x);
+
+    auto&      ecs = renderer_.ecs();
+    const auto jet = ecs.spawn(true);
+    ecs[jet].assign<Transformation>(opening - Vec3f {0.3f, 0.0f, 0.0f}, along_x);
+    ecs[jet].assign<JetFlame>();
+    ecs[jet].get<JetFlame>()->length = 5.0f;
+    ecs[jet].get<JetFlame>()->radius = 0.42f;
+    add_emitter(engine_sparks(), opening, along_x);
+    add_emitter(engine_smoke(), opening, along_x);
+
+    const auto light = ecs.spawn(true);
+    ecs[light].assign<Transformation>(opening + Vec3f {1.0f, 0.0f, 0.0f});
+    ecs[light].assign<PointLight>();
+    ecs[light].get<PointLight>()->color     = Vec3f {0.55f, 0.65f, 1.0f};
+    ecs[light].get<PointLight>()->intensity = 14.0f;
+    ecs[light].get<PointLight>()->radius    = 6.0f;
+}
+
+void BlockScene::add_emitter(const ParticleSettings& settings, const Vec3f& position, const Vec3f& rotation) {
+    auto&      ecs = renderer_.ecs();
+    const auto id  = ecs.spawn(true);
+    ecs[id].assign<Transformation>(position, rotation);
+    ecs[id].assign<ParticleEmitter>(settings);
 }
 
 void BlockScene::create_display() {
@@ -251,8 +347,8 @@ ecs::EntityID BlockScene::add_shape(const std::string& name, MeshGeometry geomet
     return id;
 }
 
-void BlockScene::place(ecs::EntityID shape, const Vec3f& position, const Vec3f& rotation) {
-    renderer_.ecs()[shape].get<Instances>()->add(position, rotation);
+void BlockScene::place(ecs::EntityID shape, const Vec3f& position, const Vec3f& rotation, const Vec3f& scale) {
+    renderer_.ecs()[shape].get<Instances>()->add(position, rotation, scale);
 }
 
 void BlockScene::add_block(Paint paint, const Vec3f& position, const Vec3f& size, const Vec3f& rotation) {
