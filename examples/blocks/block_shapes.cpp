@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -276,15 +278,69 @@ MeshGeometry create_panel(const Vec2f& size) {
     return builder.finish();
 }
 
-MeshGeometry create_sea(float extent) {
+MeshGeometry create_sea() {
+    constexpr int   CELLS = 32;       // per side of the inner square
+    constexpr int   RINGS = 4;        // each twice as large as the one before
+    constexpr float SIZE  = 16.0f;    // of the inner cells
+
     const Vec3f normal {0.0f, 1.0f, 0.0f};
     MeshBuilder builder;
     builder.set_slot("Water");
-    const auto corner = [&](float x, float z) { return builder.add_vertex(Vec3f {x, 0.0f, z}, normal, Vec2f {x, z}); };
-    const auto a      = corner(-extent, extent);
-    const auto b      = corner(extent, extent);
-    const auto c      = corner(extent, -extent);
-    const auto d      = corner(-extent, -extent);
-    builder.add_quad(a, b, c, d);
+    std::map<std::pair<int, int>, std::uint32_t> vertices;    // by position in inner cells, so that neighbours share them
+    const auto                                   vertex = [&](int x, int z) {
+        const auto [entry, is_new] = vertices.try_emplace({x, z}, 0u);
+        if (is_new) {
+            const float world_x = static_cast<float>(x) * SIZE;
+            const float world_z = static_cast<float>(z) * SIZE;
+            entry->second       = builder.add_vertex(Vec3f {world_x, 0.0f, world_z}, normal, Vec2f {world_x, world_z});
+        }
+        return entry->second;
+    };
+
+    int hole = 0;
+    int half = CELLS / 2;
+    for (int ring = 0; ring <= RINGS; ++ring) {
+        const int step = 1 << ring;
+        for (int x = -half; x < half; x += step) {
+            for (int z = -half; z < half; z += step) {
+                const bool in_x = x >= -hole && x < hole;
+                const bool in_z = z >= -hole && z < hole;
+                if (in_x && in_z) {
+                    continue;    // covered by the smaller cells
+                }
+                // The corners, counterclockwise when seen from above. An edge to smaller cells has one more vertex in its middle.
+                const int                  end_x = x + step;
+                const int                  end_z = z + step;
+                const int                  half_step = step / 2;
+                std::vector<std::uint32_t> outline;
+                outline.push_back(vertex(x, end_z));
+                if (in_x && end_z == -hole) {
+                    outline.push_back(vertex(x + half_step, end_z));
+                }
+                outline.push_back(vertex(end_x, end_z));
+                if (in_z && end_x == -hole) {
+                    outline.push_back(vertex(end_x, z + half_step));
+                }
+                outline.push_back(vertex(end_x, z));
+                if (in_x && z == hole) {
+                    outline.push_back(vertex(x + half_step, z));
+                }
+                outline.push_back(vertex(x, z));
+                if (in_z && x == hole) {
+                    outline.push_back(vertex(x, z + half_step));
+                }
+                if (outline.size() == 4) {
+                    builder.add_quad(outline[0], outline[1], outline[2], outline[3]);
+                    continue;
+                }
+                const auto center = vertex(x + half_step, z + half_step);
+                for (std::size_t i = 0; i < outline.size(); ++i) {
+                    builder.add_triangle(outline[i], outline[(i + 1) % outline.size()], center);
+                }
+            }
+        }
+        hole = half;
+        half *= 2;
+    }
     return builder.finish();
 }

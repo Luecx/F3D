@@ -3,10 +3,11 @@
 An object-oriented 3D engine in C++17 and OpenGL 4.6.
 
 - Resources (models, meshes, materials, textures) load in the background and are shared through handles
-- PBR, unlit, terrain, foliage and water materials, several of them in one draw call
+- PBR, unlit, terrain, foliage, water and ocean materials, several of them in one draw call
 - An ECS describes the scene, everything is drawn instanced
 - Shadows for directional, spot and point lights, order-independent transparency, tonemapping
 - Sky with clouds, fog, light shafts, water with reflections and refraction, ambient occlusion, antialiasing
+- An ocean whose waves are real geometry, divided on the GPU by the distance to the camera, with foam on crests and shores, see `OceanMaterial`
 - Reflections of the sky or the whole surroundings on any shape, also of other reflecting objects, see `Reflection`
 - Cameras whose image appears inside the scene and portals, both may see themselves, see `View`, `Display` and `Portal`
 - Text in the window with `RendererMaster::draw_text()`

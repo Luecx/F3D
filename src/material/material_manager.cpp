@@ -1,6 +1,7 @@
 #include "material_manager.h"
 
 #include "foliage_material.h"
+#include "ocean_material.h"
 #include "pbr_material.h"
 #include "terrain_material.h"
 #include "unlit_material.h"
@@ -13,6 +14,7 @@ MaterialManager::MaterialManager() {
     terrain_materials_.add(GpuTerrainMaterial(TerrainMaterial()));
     foliage_materials_.add(GpuFoliageMaterial(FoliageMaterial()));
     water_materials_.add(GpuWaterMaterial(WaterMaterial()));
+    ocean_materials_.add(GpuOceanMaterial(OceanMaterial()));
 }
 
 std::uint32_t MaterialManager::add(const Material& material) {
@@ -22,6 +24,7 @@ std::uint32_t MaterialManager::add(const Material& material) {
         case MaterialType::Terrain: return terrain_materials_.add(GpuTerrainMaterial(static_cast<const TerrainMaterial&>(material)));
         case MaterialType::Foliage: return foliage_materials_.add(GpuFoliageMaterial(static_cast<const FoliageMaterial&>(material)));
         case MaterialType::Water: return water_materials_.add(GpuWaterMaterial(static_cast<const WaterMaterial&>(material)));
+        case MaterialType::Ocean: return ocean_materials_.add(GpuOceanMaterial(static_cast<const OceanMaterial&>(material)));
     }
     return DEFAULT_INDEX;
 }
@@ -33,6 +36,7 @@ void MaterialManager::update(std::uint32_t index, const Material& material) {
         case MaterialType::Terrain: terrain_materials_.set(index, GpuTerrainMaterial(static_cast<const TerrainMaterial&>(material))); break;
         case MaterialType::Foliage: foliage_materials_.set(index, GpuFoliageMaterial(static_cast<const FoliageMaterial&>(material))); break;
         case MaterialType::Water: water_materials_.set(index, GpuWaterMaterial(static_cast<const WaterMaterial&>(material))); break;
+        case MaterialType::Ocean: ocean_materials_.set(index, GpuOceanMaterial(static_cast<const OceanMaterial&>(material))); break;
     }
 }
 
@@ -43,6 +47,7 @@ void MaterialManager::remove(std::uint32_t index, MaterialType type) {
         case MaterialType::Terrain: terrain_materials_.remove(index); break;
         case MaterialType::Foliage: foliage_materials_.remove(index); break;
         case MaterialType::Water: water_materials_.remove(index); break;
+        case MaterialType::Ocean: ocean_materials_.remove(index); break;
     }
 }
 
@@ -53,6 +58,7 @@ void MaterialManager::bind() {
     changed |= terrain_materials_.upload();
     changed |= foliage_materials_.upload();
     changed |= water_materials_.upload();
+    changed |= ocean_materials_.upload();
     revision_ += changed ? 1 : 0;
 
     pbr_materials_.bind(PBR_BINDING);
@@ -60,4 +66,5 @@ void MaterialManager::bind() {
     terrain_materials_.bind(TERRAIN_BINDING);
     foliage_materials_.bind(FOLIAGE_BINDING);
     water_materials_.bind(WATER_BINDING);
+    ocean_materials_.bind(OCEAN_BINDING);
 }

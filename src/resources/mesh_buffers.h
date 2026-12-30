@@ -21,7 +21,7 @@ class MeshBuffers {
 
     MeshBuffers(const MeshGeometry& geometry, const std::vector<std::uint32_t>& indices);
 
-    DrawCount draw(const DrawRange& range, int instance_count) const;
+    DrawCount draw(const DrawRange& range, int instance_count, Primitive primitive) const;
 
     private:
     VBOData         positions_;

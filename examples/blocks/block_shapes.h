@@ -27,5 +27,6 @@ MeshGeometry create_body(const Vec3f& size);
 /// A flat rectangle that shows an image. It has the material slot "Image", faces along z and has its center at the origin.
 MeshGeometry create_panel(const Vec2f& size);
 
-/// Flat water at height 0 around the origin.
-MeshGeometry create_sea(float extent);
+/// Calm water at height 0 around the origin with the material slot "Water", 8 km wide. Its cells get larger with the distance, but
+/// neighbours always share whole edges, as an OceanMaterial needs it.
+MeshGeometry create_sea();

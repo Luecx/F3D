@@ -4,7 +4,7 @@
 #include "material.h"
 
 /**
- * @brief Flowing water that mirrors its surroundings and shows the ground.
+ * @brief A river: flowing water that mirrors its surroundings and shows the ground.
  *
  * The uv coordinates of the mesh are lengths in the world: v runs along the river, u across it. The waves move
  * towards positive v.

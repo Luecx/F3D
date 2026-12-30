@@ -2,6 +2,7 @@
 
 #include "gl_data.h"
 #include "index_buffer_data.h"
+#include "primitive.h"
 #include "vbo_data.h"
 
 #include <cstdint>
@@ -23,7 +24,7 @@ class VAOData : public GLData {
     void set_indices(const IndexBufferData& buffer);
 
     /// Draws a range of the index buffer once per instance.
-    void draw_instanced(std::uint32_t first_index, std::uint32_t index_count, int instance_count) const;
+    void draw_instanced(std::uint32_t first_index, std::uint32_t index_count, int instance_count, Primitive primitive = Primitive::Triangles) const;
 
     /// Draws a triangle that covers the screen. Needs no attributes, the vertex shader creates the positions.
     void draw_fullscreen_triangle() const;

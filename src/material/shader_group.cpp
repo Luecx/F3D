@@ -15,6 +15,11 @@ ShaderGroup shader_group_of(const Material* material) {
         case MaterialType::Terrain: return ShaderGroup::Terrain;
         case MaterialType::Foliage: return ShaderGroup::Foliage;
         case MaterialType::Water: return ShaderGroup::Water;
+        case MaterialType::Ocean: return ShaderGroup::Ocean;
     }
     return ShaderGroup::OpaquePbr;
+}
+
+Primitive primitive_of(ShaderGroup group) {
+    return group == ShaderGroup::Ocean ? Primitive::Patches : Primitive::Triangles;
 }

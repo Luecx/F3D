@@ -47,10 +47,15 @@ void VAOData::set_indices(const IndexBufferData& buffer) {
     glVertexArrayElementBuffer(id(), buffer.id());
 }
 
-void VAOData::draw_instanced(std::uint32_t first_index, std::uint32_t index_count, int instance_count) const {
+void VAOData::draw_instanced(std::uint32_t first_index, std::uint32_t index_count, int instance_count, Primitive primitive) const {
     bind();
     const auto* offset = reinterpret_cast<const void*>(static_cast<std::uintptr_t>(first_index) * sizeof(std::uint32_t));
-    glDrawElementsInstanced(GL_TRIANGLES, static_cast<GLsizei>(index_count), GL_UNSIGNED_INT, offset, instance_count);
+    GLenum      mode   = GL_TRIANGLES;
+    if (primitive == Primitive::Patches) {
+        glPatchParameteri(GL_PATCH_VERTICES, 3);
+        mode = GL_PATCHES;
+    }
+    glDrawElementsInstanced(mode, static_cast<GLsizei>(index_count), GL_UNSIGNED_INT, offset, instance_count);
 }
 
 void VAOData::draw_fullscreen_triangle() const {

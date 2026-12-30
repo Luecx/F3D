@@ -26,6 +26,9 @@ class BlockScene {
     void                         create_materials();
     void                         create_shapes();
 
+    /// A flat slope that rises out of the sea and two shapes that stand in it.
+    void                         create_shore();
+
     /// Two bodies of polished metal that mirror everything around them, also each other.
     void                         create_polished_bodies();
     void                         add_polished_body(Paint paint, const Vec3f& color, const Vec3f& position, const Vec3f& size, float yaw);

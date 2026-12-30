@@ -7,9 +7,9 @@
 #include "components/model_component.h"
 #include "lighting/directional_light.h"
 #include "lighting/reflection.h"
+#include "material/ocean_material.h"
 #include "material/pbr_material.h"
 #include "material/unlit_material.h"
-#include "material/water_material.h"
 #include "math/compose_transform.h"
 #include "math/transformation.h"
 #include "views/display.h"
@@ -26,6 +26,7 @@ void BlockScene::create() {
     create_sea_surface();
     create_materials();
     create_shapes();
+    create_shore();
     create_polished_bodies();
     create_display();
     create_portals();
@@ -74,19 +75,21 @@ void BlockScene::create_light() {
 }
 
 void BlockScene::create_sea_surface() {
-    auto water = std::make_unique<WaterMaterial>();
+    auto water = std::make_unique<OceanMaterial>();
     water->set_absorption(Vec3f {0.40f, 0.12f, 0.09f});
     water->set_scatter_color(Vec3f {0.010f, 0.075f, 0.105f});
-    water->set_wave_strength(0.075f);
-    water->set_wave_length(3.2f);
-    water->set_flow_speed(0.6f);
-    water->set_foam(0.0f);
+    water->set_wind_direction(Vec2f {0.8f, 0.6f});
+    water->set_wave_height(0.9f);
+    water->set_wave_length(17.0f);
+    water->set_choppiness(0.85f);
+    water->set_ripple_strength(0.06f);
+    water->set_foam(0.7f);
 
     auto&      resources = renderer_.resources();
     auto&      ecs       = renderer_.ecs();
     const auto material  = resources.add_material("Water", std::move(water));
     const auto id        = ecs.spawn(true);
-    ecs[id].assign<ModelComponent>(resources.get_model(resources.add_mesh("Sea", create_sea(2500.0f)), {{"Water", material}}), false);
+    ecs[id].assign<ModelComponent>(resources.get_model(resources.add_mesh("Sea", create_sea()), {{"Water", material}}), false);
     ecs[id].assign<Instances>();
     ecs[id].get<Instances>()->add(Vec3f {0.0f, 0.0f, 0.0f});
 }
@@ -135,6 +138,13 @@ void BlockScene::create_shapes() {
     add_block(Paint::Orange, {12.0f, 2.0f, 7.0f}, {1.0f, 1.0f, 1.0f}, {-24.0f, 50.0f, 20.0f});
     add_block(Paint::Orange, {-15.0f, 2.0f, 6.0f}, {1.0f, 1.0f, 1.0f}, {30.0f, 15.0f, -22.0f});
     add_block(Paint::Metal, {16.0f, 3.0f, -14.0f}, {4.0f, 4.0f, 4.0f}, {14.0f, 25.0f, -10.0f});
+}
+
+void BlockScene::create_shore() {
+    // The slope leaves the water in the middle: its top rises from -1.5 to 1.5.
+    place(add_shape("Shore", create_ramp(16.0f, 3.0f, 10.0f, 2.0f), Paint::Metal), {-34.0f, -3.5f, 6.0f});
+    add_block(Paint::Orange, {-29.0f, -3.0f, 17.5f}, {2.0f, 4.0f, 2.0f});
+    place(add_shape("Column", create_column(6.0f), Paint::Teal), {-14.5f, -4.0f, 13.0f}, {-90.0f, 0.0f, 0.0f});
 }
 
 void BlockScene::create_polished_bodies() {

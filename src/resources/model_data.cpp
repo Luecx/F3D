@@ -26,7 +26,7 @@ DrawCount ModelData::draw(ShaderGroup group, int instance_count) const {
     DrawCount count;
     for (const DrawGroup& entry : groups_) {
         if (entry.group == group) {
-            count += mesh_->draw(entry.range, instance_count);
+            count += mesh_->draw(entry.range, instance_count, primitive_of(group));
         }
     }
     return count;

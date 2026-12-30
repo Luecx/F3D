@@ -43,8 +43,8 @@ class MeshData : public ResourceData {
         return bounds_;
     }
 
-    DrawCount draw(const DrawRange& range, int instance_count) const {
-        return buffers_->draw(range, instance_count);
+    DrawCount draw(const DrawRange& range, int instance_count, Primitive primitive = Primitive::Triangles) const {
+        return buffers_->draw(range, instance_count, primitive);
     }
 
     protected:

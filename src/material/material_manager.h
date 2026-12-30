@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../gpu/gpu_foliage_material.h"
+#include "../gpu/gpu_ocean_material.h"
 #include "../gpu/gpu_pbr_material.h"
 #include "../gpu/gpu_terrain_material.h"
 #include "../gpu/gpu_unlit_material.h"
@@ -19,6 +20,7 @@ class MaterialManager {
     static constexpr GLuint TERRAIN_BINDING = 5;
     static constexpr GLuint FOLIAGE_BINDING = 6;
     static constexpr GLuint WATER_BINDING   = 7;
+    static constexpr GLuint OCEAN_BINDING   = 9;    // 8 is taken by TextShader::GLYPH_BINDING
 
     /// Index of the default material that every type has.
     static constexpr std::uint32_t DEFAULT_INDEX = 0;
@@ -44,5 +46,6 @@ class MaterialManager {
     MaterialBuffer<GpuTerrainMaterial> terrain_materials_;
     MaterialBuffer<GpuFoliageMaterial> foliage_materials_;
     MaterialBuffer<GpuWaterMaterial>   water_materials_;
+    MaterialBuffer<GpuOceanMaterial>   ocean_materials_;
     std::uint64_t                      revision_ {0};
 };

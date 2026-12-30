@@ -4,6 +4,7 @@
 #include "gpu/gpu_foliage_material.h"
 #include "gpu/gpu_frame.h"
 #include "gpu/gpu_glyph.h"
+#include "gpu/gpu_ocean_material.h"
 #include "gpu/gpu_pbr_material.h"
 #include "gpu/gpu_terrain_material.h"
 #include "gpu/gpu_unlit_material.h"
@@ -13,6 +14,7 @@
 #include "rendering/lit/terrain_shader.h"
 #include "rendering/lit/unlit_shader.h"
 #include "rendering/text/text_shader.h"
+#include "rendering/water/ocean_shader.h"
 #include "rendering/water/water_shader.h"
 #include "test_window.h"
 
@@ -89,6 +91,21 @@ void check_water_materials(const ShaderProgram& shader) {
     CHECK(query(shader, material + "foam", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuWaterMaterial));
 }
 
+void check_ocean_materials(const ShaderProgram& shader) {
+    const std::string material = "ocean_materials[0].";
+    const GLint       waves    = offsetof(GpuOceanMaterial, waves);
+    CHECK(offset(shader, material + "wave_height") == offsetof(GpuOceanMaterial, wave_height));
+    CHECK(offset(shader, material + "scatter_color") == offsetof(GpuOceanMaterial, scatter_color));
+    CHECK(offset(shader, material + "ripple_strength") == offsetof(GpuOceanMaterial, ripple_strength));
+    CHECK(offset(shader, material + "wind_direction") == offsetof(GpuOceanMaterial, wind_direction));
+    CHECK(offset(shader, material + "foam") == offsetof(GpuOceanMaterial, foam));
+    CHECK(offset(shader, material + "waves[0].wave_vector") == waves);
+    CHECK(offset(shader, material + "waves[0].push") == waves + GLint(offsetof(GpuGerstnerWave, push)));
+    CHECK(offset(shader, material + "waves[0].length") == waves + GLint(offsetof(GpuGerstnerWave, length)));
+    CHECK(offset(shader, material + "waves[1].wave_vector") == waves + GLint(sizeof(GpuGerstnerWave)));
+    CHECK(query(shader, material + "foam", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuOceanMaterial));
+}
+
 void check_glyphs(const ShaderProgram& shader) {
     CHECK(offset(shader, "glyphs[0].position") == offsetof(GpuGlyph, position));
     CHECK(offset(shader, "glyphs[0].size") == offsetof(GpuGlyph, size));
@@ -151,12 +168,14 @@ int main() {
     TerrainShader terrain;
     FoliageShader foliage;
     WaterShader   water;
+    OceanShader   ocean;
     TextShader    text;
     CHECK(lit.init(F3D_SHADER_DIRECTORY));
     CHECK(unlit.init(F3D_SHADER_DIRECTORY));
     CHECK(terrain.init(F3D_SHADER_DIRECTORY));
     CHECK(foliage.init(F3D_SHADER_DIRECTORY));
     CHECK(water.init(F3D_SHADER_DIRECTORY));
+    CHECK(ocean.init(F3D_SHADER_DIRECTORY));
     CHECK(text.init(F3D_SHADER_DIRECTORY));
     check_instances(lit);
     check_pbr_materials(lit);
@@ -164,6 +183,7 @@ int main() {
     check_terrain_materials(terrain);
     check_foliage_materials(foliage);
     check_water_materials(water);
+    check_ocean_materials(ocean);
     check_glyphs(text);
     check_frame(lit);
 
