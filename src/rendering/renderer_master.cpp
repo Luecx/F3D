@@ -122,10 +122,15 @@ void RendererMaster::render_frame() {
         return;
     }
     render_scene(view, scene, passes);
+    const bool bloom = environment_.bloom > 0.0f && bloom_fbo_->resize(std::max(image_width / 2, 1), std::max(image_height / 2, 1));
+    if (bloom) {
+        const ProfilerScope scope(*profiler_, "Bloom");
+        renderer_bloom_->render(*main_fbo_, *transparent_fbo_, *bloom_fbo_);
+    }
     const bool smooth = antialiasing_ && final_fbo_->resize(image_width, image_height);
     {
         const ProfilerScope scope(*profiler_, "Tonemapping");
-        renderer_tonemapping_->render(*main_fbo_, *transparent_fbo_, smooth ? *final_fbo_ : *window_fbo_);
+        renderer_tonemapping_->render(*main_fbo_, *transparent_fbo_, bloom ? bloom_fbo_.get() : nullptr, smooth ? *final_fbo_ : *window_fbo_);
     }
     if (smooth) {
         const ProfilerScope scope(*profiler_, "Antialiasing");
@@ -159,7 +164,7 @@ void RendererMaster::render_views(const CameraView& camera, RenderScene& scene, 
             ViewImages& images = *view.view->images();
             if (select_fbos(images.width(), images.height())) {
                 render_scene(view.camera, scene, passes);
-                renderer_view_tonemapping_->render(*main_fbo_, *transparent_fbo_, images.next());
+                renderer_view_tonemapping_->render(*main_fbo_, *transparent_fbo_, nullptr, images.next());
                 images.swap();
             }
         }
@@ -253,6 +258,7 @@ void RendererMaster::create_fbos() {
     ao_fbos_          = std::make_unique<FBOPool>(Formats {{GL_COLOR_ATTACHMENT0, GL_R8}});
     main_fbos_        = std::make_unique<FBOPool>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT32F}});
     transparent_fbos_ = std::make_unique<FBOPool>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA16F}, {GL_COLOR_ATTACHMENT1, GL_R16F}});
+    bloom_fbo_        = std::make_unique<FBOData>(Formats {{GL_COLOR_ATTACHMENT0, GL_R11F_G11F_B10F}});
     final_fbo_        = std::make_unique<FBOData>(Formats {{GL_COLOR_ATTACHMENT0, GL_RGBA8}});
     window_fbo_       = std::make_unique<WindowFBOData>();
 }
@@ -310,6 +316,7 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
     renderer_transparent_       = std::make_unique<RendererTransparent>(*profiler_);
     renderer_hologram_          = std::make_unique<RendererHologram>(*profiler_);
     renderer_shield_            = std::make_unique<RendererShield>(*profiler_);
+    renderer_bloom_             = std::make_unique<RendererBloom>();
     renderer_tonemapping_       = std::make_unique<RendererTonemapping>();
     renderer_view_tonemapping_  = std::make_unique<RendererTonemapping>();
     renderer_antialiasing_      = std::make_unique<RendererAntialiasing>();
@@ -319,6 +326,6 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
            && renderer_water_->init(shader_directory) && renderer_light_shafts_->init(shader_directory) && particle_simulation_->init(shader_directory)
            && renderer_jet_flame_->init(shader_directory) && renderer_fire_->init(shader_directory) && renderer_particles_->init(shader_directory) && renderer_transparent_->init(shader_directory)
            && renderer_hologram_->init(shader_directory) && renderer_shield_->init(shader_directory)
-           && renderer_tonemapping_->init(shader_directory) && renderer_view_tonemapping_->init(shader_directory, true) && renderer_antialiasing_->init(shader_directory)
+           && renderer_bloom_->init(shader_directory) && renderer_tonemapping_->init(shader_directory) && renderer_view_tonemapping_->init(shader_directory, true) && renderer_antialiasing_->init(shader_directory)
            && renderer_text_->init(shader_directory, std::filesystem::path(F3D_ASSET_DIRECTORY) / "fonts/dejavu_sans_mono.png");
 }

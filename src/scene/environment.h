@@ -23,5 +23,8 @@ struct Environment {
     float ambient_occlusion {0.0f};           ///< Darkens the light from all sides in corners. 0 turns it off, 1 is realistic.
     float ambient_occlusion_radius {1.0f};    ///< Up to this distance objects darken each other.
 
+    float bloom {0.0f};              ///< How strongly bright parts of the image glow into their surroundings. 0 turns it off.
+    float bloom_threshold {1.0f};    ///< Only what is brighter than this after the exposure glows.
+
     float exposure {1.0f};
 };

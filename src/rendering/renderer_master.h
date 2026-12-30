@@ -18,6 +18,7 @@
 #include "../scene/scene_collector.h"
 #include "ambient_occlusion/renderer_ambient_occlusion.h"
 #include "antialiasing/renderer_antialiasing.h"
+#include "bloom/renderer_bloom.h"
 #include "depth/renderer_depth.h"
 #include "light_shafts/renderer_light_shafts.h"
 #include "fire/renderer_fire.h"
@@ -154,6 +155,7 @@ class RendererMaster {
     FBOData*                                  ao_fbo_ {nullptr};             ///< Ambient occlusion.
     FBOData*                                  main_fbo_ {nullptr};           ///< Linear HDR colors and depth.
     FBOData*                                  transparent_fbo_ {nullptr};    ///< Accumulation, revealage and the depth of the main image.
+    std::unique_ptr<FBOData>                  bloom_fbo_;          ///< Glow around bright parts, half as large as the main image.
     std::unique_ptr<FBOData>                  final_fbo_;          ///< The finished image before the antialiasing.
     std::unique_ptr<WindowFBOData>            window_fbo_;
 
@@ -172,6 +174,7 @@ class RendererMaster {
     std::unique_ptr<RendererTransparent>      renderer_transparent_;
     std::unique_ptr<RendererHologram>         renderer_hologram_;
     std::unique_ptr<RendererShield>           renderer_shield_;
+    std::unique_ptr<RendererBloom>            renderer_bloom_;
     std::unique_ptr<RendererTonemapping>      renderer_tonemapping_;
     std::unique_ptr<RendererTonemapping>      renderer_view_tonemapping_;    ///< Finishes the images of views.
     std::unique_ptr<RendererAntialiasing>     renderer_antialiasing_;

@@ -932,6 +932,30 @@ void shields_show_cuts_and_hits() {
     CHECK(scene.brightness(0.1f, 0.05f) == calm);
 }
 
+/// Colors of a quad and its dark surroundings
+void only_bright_parts_glow() {
+    TestScene  scene;
+    const auto edge = [&](const Vec3f& color, float bloom, const std::string& name) {
+        Environment environment;
+        environment.bloom = bloom;
+        scene.renderer.set_environment(environment);
+        const auto id = scene.ecs().spawn(true);
+        scene.ecs()[id].assign<ModelComponent>(scene.quad(unlit(color)));
+        scene.ecs()[id].assign<Instances>();
+        scene.ecs()[id].get<Instances>()->add(Vec3f {0.0f, 0.0f, 0.0f});
+        scene.render(name);
+        scene.ecs()[id].destroy();
+        return std::array<int, 2> {scene.brightness(0.3f, 0.0f), scene.brightness(0.95f, 0.95f)};
+    };
+    const auto off    = edge(Vec3f {8.0f, 8.0f, 8.0f}, 0.0f, "bloom_off");
+    const auto bright = edge(Vec3f {8.0f, 8.0f, 8.0f}, 0.5f, "bloom_bright");
+    const auto dark   = edge(Vec3f {0.3f, 0.3f, 0.3f}, 0.5f, "bloom_dark");
+    CHECK(off[0] == 0);
+    CHECK(bright[0] > 60);
+    CHECK(bright[1] < bright[0]);
+    CHECK(dark[0] == 0);
+}
+
 void walls_hide_particles_and_jets() {
     TestScene scene;
     scene.ecs()[scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, -2.0f}))].assign<ParticleEmitter>(still_particles());
@@ -1021,6 +1045,7 @@ int main() {
     fire_spreads_over_a_burning_object();
     holograms_build_up_from_below();
     shields_show_cuts_and_hits();
+    only_bright_parts_glow();
     walls_hide_particles_and_jets();
     profile_lists_passes_and_shaders();
     return check::result();

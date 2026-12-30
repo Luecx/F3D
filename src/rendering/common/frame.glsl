@@ -51,6 +51,9 @@ struct Environment {
     float light_shafts;
     float ambient_occlusion;
     float ambient_occlusion_radius;
+    float bloom;
+    float bloom_threshold;
+    float padding[2];
 };
 
 layout(std430, row_major, binding = 1) readonly buffer Frame {

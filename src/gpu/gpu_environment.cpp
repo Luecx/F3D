@@ -14,4 +14,6 @@ GpuEnvironment::GpuEnvironment(const Environment& environment)
     , sky_visible(environment.sky_visible ? 1u : 0u)
     , light_shafts(environment.light_shafts)
     , ambient_occlusion(environment.ambient_occlusion)
-    , ambient_occlusion_radius(environment.ambient_occlusion_radius) {}
+    , ambient_occlusion_radius(environment.ambient_occlusion_radius)
+    , bloom(environment.bloom)
+    , bloom_threshold(environment.bloom_threshold) {}

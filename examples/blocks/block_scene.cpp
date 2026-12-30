@@ -94,6 +94,8 @@ void BlockScene::create_light() {
     environment.fog_falloff              = 0.02f;
     environment.ambient_occlusion        = 1.0f;
     environment.ambient_occlusion_radius = 1.2f;
+    environment.bloom                    = 0.35f;
+    environment.bloom_threshold          = 1.0f;
     renderer_.set_environment(environment);
 }
 
@@ -356,12 +358,15 @@ void BlockScene::create_shields() {
     tight->set_offset(0.07f);
     tight->set_cell_size(0.20f);
     tight->set_line_width(0.02f);
+    tight->set_intensity(1.4f);
     add_shield(create_whole_car(), std::move(tight), bolts, car_position, car_yaw);
 
     // A body of its own that a plate and a block cut
     add_block(Paint::Metal, {11.0f, 1.0f, 14.5f}, {5.0f, 1.0f, 4.0f});
     add_block(Paint::Orange, {14.2f, 3.0f, 15.6f}, {2.0f, 1.0f, 1.0f});
-    add_shield(create_arch({4.0f, 3.6f, 1.6f}, 1.0f), std::make_unique<ShieldMaterial>(), bolts, {11.5f, 1.5f, 15.3f}, 0.0f);
+    auto wide = std::make_unique<ShieldMaterial>();
+    wide->set_intensity(1.4f);
+    add_shield(create_arch({4.0f, 3.6f, 1.6f}, 1.0f), std::move(wide), bolts, {11.5f, 1.5f, 15.3f}, 0.0f);
 }
 
 void BlockScene::add_shield(const MeshGeometry& shape, std::unique_ptr<ShieldMaterial> material, ecs::EntityID bolts, const Vec3f& position, float yaw) {
@@ -406,7 +411,9 @@ void BlockScene::create_hologram() {
 
     auto&      resources = renderer_.resources();
     auto&      ecs       = renderer_.ecs();
-    const auto material  = resources.add_material("Hologram", std::make_unique<HologramMaterial>());
+    auto       hologram  = std::make_unique<HologramMaterial>();
+    hologram->set_intensity(1.5f);
+    const auto material  = resources.add_material("Hologram", std::move(hologram));
     const auto shape     = create_whole_car();
     const auto car       = ecs.spawn(true);
     ecs[car].assign<ModelComponent>(resources.get_model(resources.add_mesh("Hologram", shape), everywhere(shape, material)), false);

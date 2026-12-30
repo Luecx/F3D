@@ -17,10 +17,12 @@ class RendererTonemapping {
     bool init(const std::filesystem::path& shader_directory, bool for_view = false);
 
     /// @param transparent The images of the RendererTransparent.
+    /// @param bloom The image of the RendererBloom or nullptr. Views never have one.
     /// @param target May have a different size.
-    void render(const FBOData& main, const FBOData& transparent, FBOData& target);
+    void render(const FBOData& main, const FBOData& transparent, const FBOData* bloom, FBOData& target);
 
     private:
+    bool              for_view_ {false};
     TonemappingShader shader_;
     VAOData           fullscreen_vao_;
 };

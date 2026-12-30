@@ -197,6 +197,7 @@ void check_frame(const ShaderProgram& shader) {
     CHECK(offset(shader, "Frame.time") == offsetof(GpuFrame, time));
     CHECK(offset(shader, "Frame.ambient_occlusion") == offsetof(GpuFrame, ambient_occlusion));
     CHECK(offset(shader, "Frame.environment.ambient_occlusion_radius") == GLint(offsetof(GpuFrame, environment) + offsetof(GpuEnvironment, ambient_occlusion_radius)));
+    CHECK(offset(shader, "Frame.environment.bloom_threshold") == GLint(offsetof(GpuFrame, environment) + offsetof(GpuEnvironment, bloom_threshold)));
     CHECK(offset(shader, "Frame.wireframe") == offsetof(GpuFrame, wireframe));
     CHECK(offset(shader, "Frame.environment.horizon_color") == GLint(offsetof(GpuFrame, environment) + offsetof(GpuEnvironment, horizon_color)));
     CHECK(offset(shader, "Frame.environment.fog_falloff") == GLint(offsetof(GpuFrame, environment) + offsetof(GpuEnvironment, fog_falloff)));

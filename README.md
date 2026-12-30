@@ -15,6 +15,7 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 - Objects of any shape that catch fire, char and burn, see `Burning`
 - Force fields that light up where something cuts or hits them, see `ShieldMaterial` and `ShieldHits`
 - Any model as a hologram that flickers, slips and builds up, see `HologramMaterial`
+- Bright parts of the image that glow into their surroundings (bloom), see `Environment`
 - Text in the window with `RendererMaster::draw_text()`
 
 ## Build

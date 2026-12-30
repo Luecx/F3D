@@ -13,10 +13,16 @@ class TonemappingShader : public ShaderProgram {
 
     void load_images(const TextureData& opaque, const TextureData& accumulation, const TextureData& revealage) const;
 
+    /// Not for views. nullptr if there is none.
+    void load_bloom(const TextureData* bloom) const;
+
     protected:
     void get_all_uniform_locations() override;
 
     private:
+    bool for_view_ {false};
+    int  bloom_ {-1};
+    int  has_bloom_ {-1};
     int opaque_ {-1};
     int accumulation_ {-1};
     int revealage_ {-1};
