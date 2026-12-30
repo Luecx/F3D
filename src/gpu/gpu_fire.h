@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../math/mat.h"
-#include "../particles/fire.h"
+#include "../particles/flame.h"
 
 #include <cstddef>
 
@@ -14,17 +14,18 @@ struct GpuFire {
     float speed {0.0f};
     float turbulence {0.0f};
     float intensity {0.0f};
-    float padding {0.0f};
+    float foot {1.0f};
 
     GpuFire() = default;
-    explicit GpuFire(const Fire& fire)
-        : position(fire.position())
-        , height(fire.height)
-        , lean(fire.lean)
-        , radius(fire.radius)
-        , speed(fire.speed)
-        , turbulence(fire.turbulence)
-        , intensity(fire.intensity) {}
+    explicit GpuFire(const Flame& flame)
+        : position(flame.position)
+        , height(flame.height)
+        , lean(flame.lean)
+        , radius(flame.radius)
+        , speed(flame.speed)
+        , turbulence(flame.turbulence)
+        , intensity(flame.intensity)
+        , foot(flame.foot) {}
 };
 
 static_assert(sizeof(GpuFire) == 48);

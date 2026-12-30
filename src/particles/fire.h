@@ -2,6 +2,7 @@
 
 #include "../ecs/ecs.h"
 #include "../math/transformation.h"
+#include "flame.h"
 
 /**
  * @brief The flames of a fire that burns at the Transformation of its entity, for example on a campfire or a torch.
@@ -24,8 +25,8 @@ class Fire : public ecs::ComponentOf<Fire> {
         position_ = transform.global_position();
     }
 
-    const Vec3f& position() const {
-        return position_;
+    Flame flame() const {
+        return Flame {position_, height, radius, lean, speed, turbulence, intensity, 1.0f};
     }
 
     private:

@@ -9,7 +9,7 @@
 
 #include <filesystem>
 
-/** @brief Draws all fires into the finished opaque image, on glowing sheets in one draw call. */
+/** @brief Draws the flames of all fires and burning objects into the finished opaque image, on glowing sheets in one draw call. */
 class RendererFire {
     public:
     explicit RendererFire(Profiler& profiler)

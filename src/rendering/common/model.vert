@@ -15,6 +15,7 @@ layout(std430, binding = 4) readonly buffer MaterialTable {
 };
 
 out vec3 v_world_position;
+out vec3 v_model_position; // in meters, but without the rotation and position of the object
 out vec3 v_normal;
 out vec2 v_uv;
 out float v_occlusion;
@@ -29,6 +30,7 @@ void main() {
     vec4 world_position = model * vec4(in_position, 1.0);
 
     v_world_position = world_position.xyz;
+    v_model_position = in_position * vec3(length(model[0].xyz), length(model[1].xyz), length(model[2].xyz));
     v_normal         = transpose(inverse(mat3(model))) * in_normal;
     v_uv             = in_uv;
     v_occlusion      = in_occlusion;

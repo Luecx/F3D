@@ -15,13 +15,10 @@ bool RendererFire::init(const std::filesystem::path& shader_directory, bool for_
 void RendererFire::render(const RenderScene& scene, FBOData& target) {
     constexpr int SIDES = 6;    // of the box around a fire
 
-    if (scene.fires.empty()) {
+    if (scene.flames.empty()) {
         return;
     }
-    std::vector<GpuFire> fires;
-    for (const Fire* fire : scene.fires) {
-        fires.emplace_back(*fire);
-    }
+    const std::vector<GpuFire> fires(scene.flames.begin(), scene.flames.end());
     buffer_.set_data(fires, GL_DYNAMIC_DRAW);
     buffer_.bind(FireShader::FIRE_BINDING);
 

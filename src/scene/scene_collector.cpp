@@ -5,6 +5,8 @@
 #include "../core/config.h"
 #include "../logging/logging.h"
 #include "../math/transformation.h"
+#include "../particles/burning.h"
+#include "../particles/fire.h"
 #include "../views/display.h"
 #include "../views/portal.h"
 
@@ -34,6 +36,11 @@ RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& viewer) {
             reflection->update();
             item.reflection = reflection;
         }
+        if (auto* burning = entity.get<Burning>()) {
+            burning->update(component.model, instances);
+            scene.flames.insert(scene.flames.end(), burning->flames().begin(), burning->flames().end());
+            item.burning = burning;
+        }
         if (const auto* display = entity.get<Display>(); display && display->view.id < ecs.entities.size()) {
             item.view = ecs[display->view].get<View>();
         }
@@ -62,7 +69,7 @@ RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& viewer) {
         auto* fire = entity.get<Fire>();
         if (fire->enabled) {
             fire->update(*entity.get<Transformation>());
-            scene.fires.push_back(fire);
+            scene.flames.push_back(fire->flame());
         }
     }
     return scene;

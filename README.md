@@ -12,6 +12,7 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 - Cameras whose image appears inside the scene and portals, both may see themselves, see `View`, `Display` and `Portal`
 - Fire, smoke and sparks made of particles that only exist on the GPU, see `ParticleEmitter`
 - Fires and jets of engines, drawn entirely by their shaders, see `Fire` and `JetFlame`
+- Objects of any shape that catch fire, char and burn, see `Burning`
 - Text in the window with `RendererMaster::draw_text()`
 
 ## Build
@@ -23,7 +24,7 @@ GLFW is downloaded if it is not installed. Works with GCC on Linux and MinGW on 
 cmake -S . -B build
 cmake --build build -j
 ./build/F3D                                   # example, see src/main.cpp
-./build/examples/blocks/F3D_Blocks            # blocks above the sea with a display, portals, campfires and an engine, see examples/blocks
+./build/examples/blocks/F3D_Blocks            # blocks above the sea with a display, portals, campfires, a burning crate and an engine, see examples/blocks
 ./build/examples/forest/F3D_Forest            # forest with a river, see examples/forest
 ./build/examples/race/F3D_Race                # racing game with one track, see examples/race
 ctest --test-dir build --output-on-failure

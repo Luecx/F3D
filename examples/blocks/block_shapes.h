@@ -37,5 +37,8 @@ MeshGeometry create_sea();
 /// A burnt log along z with its axis at the origin, uneven and slightly bent. The texture covers it once.
 MeshGeometry create_log(float length, float radius, int seed);
 
+/// A wooden crate that stands on the origin: boards in a frame with a diagonal beam on each side.
+MeshGeometry create_crate(float size);
+
 /// A rounded stone around the origin, roughly as large as a ball with the radius 1.
 MeshGeometry create_stone(int seed);

@@ -1,6 +1,7 @@
 #include "block_scene.h"
 
 #include "block_shapes.h"
+#include "crate_fire_system.h"
 #include "camera/camera_controller.h"
 #include "camera/perspective_camera.h"
 #include "components/instances.h"
@@ -16,6 +17,8 @@
 #include "math/compose_transform.h"
 #include "math/transformation.h"
 #include "particle_effects.h"
+#include "particles/burning.h"
+#include "particles/burning_system.h"
 #include "particles/fire.h"
 #include "particles/jet_flame.h"
 #include "particles/particle_emitter.h"
@@ -37,6 +40,7 @@ void BlockScene::create() {
     create_shore();
     create_polished_bodies();
     create_campfires();
+    create_burning_crate();
     create_engine();
     create_display();
     create_portals();
@@ -129,6 +133,14 @@ void BlockScene::create_materials() {
     stone->set_normal_map(texture("forest/rock_normal", ColorSpace::Linear));
     stone->set_roughness(FloatComponent(0.9f));
     paints_[Paint::Stone] = resources.add_material("stone", std::move(stone));
+
+    ColorComponent boards;
+    boards.set_texture(texture("wood_albedo", ColorSpace::Srgb));
+    auto wood = std::make_unique<PbrMaterial>();
+    wood->set_base_color(boards);
+    wood->set_normal_map(texture("wood_normal", ColorSpace::Linear));
+    wood->set_roughness(FloatComponent(0.7f));
+    paints_[Paint::Wood] = resources.add_material("wood", std::move(wood));
 }
 
 void BlockScene::create_shapes() {
@@ -261,6 +273,33 @@ void BlockScene::add_fireplace(const Vec3f& center) {
     ecs[light].get<PointLight>()->intensity   = 14.0f;
 }
 
+void BlockScene::create_burning_crate() {
+    constexpr float SIZE = 1.3f;
+    const Vec3f     position {-8.0f, 2.0f, 13.5f};
+    add_block(Paint::Metal, {-9.5f, 1.0f, 12.0f}, {3.0f, 1.0f, 3.0f});
+
+    auto&      ecs   = renderer_.ecs();
+    const auto crate = add_shape("Crate", create_crate(SIZE), Paint::Wood);
+    place(crate, position, {0.0f, 24.0f, 0.0f});
+    ecs[crate].assign<Burning>();
+    auto* burning     = ecs[crate].get<Burning>();
+    burning->amount   = 0.0f;
+    burning->duration = 16.0f;
+    burning->start    = Vec3f {0.5f * SIZE, 0.1f * SIZE, 0.5f * SIZE};
+    burning->lean     = Vec3f {0.12f, 0.0f, 0.05f};
+
+    const auto light = ecs.spawn(true);
+    ecs[light].assign<Transformation>(position + Vec3f {0.3f, SIZE + 0.6f, 0.4f});
+    ecs[light].assign<PointLight>();
+    ecs[light].get<PointLight>()->color     = Vec3f {1.0f, 0.45f, 0.12f};
+    ecs[light].get<PointLight>()->intensity = 0.0f;
+    ecs[light].get<PointLight>()->radius    = 9.0f;
+    ecs[light].assign<LightFlicker>();
+    const auto smoke = add_emitter(campfire_smoke(), position + Vec3f {0.0f, SIZE + 0.9f, 0.0f});
+    ecs.create_system<BurningSystem>();
+    ecs.create_system<CrateFireSystem>(crate, light, smoke);
+}
+
 void BlockScene::create_engine() {
     const Vec3f opening {6.4f, 3.3f, 10.5f};
     const Vec3f along_x {0.0f, 90.0f, 0.0f};    // turns the z axis into the direction of the jet
@@ -286,11 +325,12 @@ void BlockScene::create_engine() {
     ecs[light].get<PointLight>()->radius    = 6.0f;
 }
 
-void BlockScene::add_emitter(const ParticleSettings& settings, const Vec3f& position, const Vec3f& rotation) {
+ecs::EntityID BlockScene::add_emitter(const ParticleSettings& settings, const Vec3f& position, const Vec3f& rotation) {
     auto&      ecs = renderer_.ecs();
     const auto id  = ecs.spawn(true);
     ecs[id].assign<Transformation>(position, rotation);
     ecs[id].assign<ParticleEmitter>(settings);
+    return id;
 }
 
 void BlockScene::create_display() {

@@ -11,6 +11,8 @@
 #include "material/pbr_material.h"
 #include "material/unlit_material.h"
 #include "math/transformation.h"
+#include "particles/burning.h"
+#include "particles/burning_system.h"
 #include "particles/fire.h"
 #include "particles/jet_flame.h"
 #include "particles/particle_emitter.h"
@@ -831,6 +833,49 @@ void fire_burns_upwards() {
     CHECK(scene.brightness(0.0f, 0.06f) == 0);
 }
 
+void fire_spreads_over_a_burning_object() {
+    TestScene scene;
+    Environment environment;
+    environment.ambient_sky    = Vec3f {0.5f, 0.5f, 0.5f};
+    environment.ambient_ground = Vec3f {0.5f, 0.5f, 0.5f};
+    scene.renderer.set_environment(environment);
+    const auto id = scene.ecs().spawn(true);
+    scene.ecs()[id].assign<ModelComponent>(scene.quad(pbr(Vec3f {0.8f, 0.8f, 0.8f})));
+    scene.ecs()[id].assign<Instances>();
+    scene.ecs()[id].get<Instances>()->add(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {3.0f, 3.0f, 1.0f});
+    scene.ecs()[id].assign<Burning>();
+    auto* burning         = scene.ecs()[id].get<Burning>();
+    burning->start        = Vec3f {-1.0f, 0.0f, 0.0f};    // the left edge
+    burning->flame_height = 0.5f;
+    burning->amount       = 0.0f;
+    scene.render("burning_not_yet");
+    const int right = scene.brightness(0.25f, 0.0f);
+    CHECK(right > 300);
+    CHECK(burning->flames().empty());
+
+    burning->amount    = 0.4f;
+    burning->intensity = 0.0f;    // only the charred surface
+    scene.render("burning_left");
+    const std::size_t some = burning->flames().size();
+    CHECK(some > 0);
+    CHECK(scene.brightness(0.25f, 0.0f) == right);
+    CHECK(scene.pixel(-0.25f, 0.0f)[2] < 130);
+
+    burning->amount = 1.0f;
+    scene.render("burning");
+    CHECK(burning->flames().size() > some);
+    for (const Flame& flame : burning->flames()) {
+        CHECK(std::abs(flame.position[0]) < 3.1f && std::abs(flame.position[1]) < 3.3f);
+    }
+
+    // With a duration the system spreads it.
+    burning->amount   = 0.0f;
+    burning->duration = 2.0f;
+    scene.ecs().create_system<BurningSystem>();
+    scene.ecs().process(1.0);
+    CHECK(std::abs(burning->amount - 0.5f) < 1e-4f);
+}
+
 void walls_hide_particles_and_jets() {
     TestScene scene;
     scene.ecs()[scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, -2.0f}))].assign<ParticleEmitter>(still_particles());
@@ -917,6 +962,7 @@ int main() {
     particles_live_as_long_as_they_should();
     particles_move_with_their_speed();
     fire_burns_upwards();
+    fire_spreads_over_a_burning_object();
     walls_hide_particles_and_jets();
     profile_lists_passes_and_shaders();
     return check::result();

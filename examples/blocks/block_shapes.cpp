@@ -427,7 +427,81 @@ MeshGeometry create_round_surface(const Position& position, int sides, int steps
     return builder.finish();
 }
 
+/// A board with slightly bevelled edges. The grain of the texture runs along @p along, half of its length. All three axes are half
+/// the size of the board and perpendicular to each other.
+void add_board(MeshBuilder& builder, const Vec3f& center, const Vec3f& along, const Vec3f& across, const Vec3f& up) {
+    constexpr float BEVEL    = 0.008f;
+    const Vec3f     axes[]   = {along, across, up};
+    const Vec2f     uv_start = {0.37f * center[0] + 0.71f * center[1] + 0.53f * center[2], 1.31f * center[1] + 0.83f * center[0] - 0.61f * center[2]};
+    const auto      unit     = [&](int axis) { return axes[axis].normalised(); };
+    const auto      quad     = [&](const Vec3f (&corners)[4], const Vec3f& normal, int u_axis, int v_axis) {
+        std::uint32_t vertices[4];
+        for (int i = 0; i < 4; ++i) {
+            vertices[i] = builder.add_vertex(center + corners[i], normal, uv_start + Vec2f {corners[i].dot(unit(u_axis)), corners[i].dot(unit(v_axis))});
+        }
+        const bool turned = (corners[1] - corners[0]).cross(corners[2] - corners[0]).dot(normal) < 0.0f;
+        builder.add_quad(vertices[0], vertices[turned ? 3 : 1], vertices[2], vertices[turned ? 1 : 3]);
+    };
+    for (int axis = 0; axis < 3; ++axis) {
+        const int   a       = axis == 0 ? 1 : 0;    // the grain, if it is visible on this side
+        const int   b       = 3 - axis - a;
+        const Vec3f inner_a = axes[a] - unit(a) * BEVEL;
+        const Vec3f inner_b = axes[b] - unit(b) * BEVEL;
+        for (const float side : {-1.0f, 1.0f}) {
+            const Vec3f out = axes[axis] * side;
+            quad({out - inner_a - inner_b, out + inner_a - inner_b, out + inner_a + inner_b, out - inner_a + inner_b}, unit(axis) * side, a, b);
+
+            // The bevels to the next axis
+            const int   next   = (axis + 1) % 3;
+            const int   length = (axis + 2) % 3;
+            const Vec3f reach  = axes[length] - unit(length) * BEVEL;
+            for (const float other : {-1.0f, 1.0f}) {
+                const Vec3f first  = out + (axes[next] - unit(next) * BEVEL) * other;
+                const Vec3f second = (axes[axis] - unit(axis) * BEVEL) * side + axes[next] * other;
+                quad({first - reach, first + reach, second + reach, second - reach}, (unit(axis) * side + unit(next) * other).normalised(), length, next);
+            }
+        }
+    }
+}
+
 }    // namespace
+
+MeshGeometry create_crate(float size) {
+    constexpr int   BOARDS    = 6;
+    constexpr float BEAM      = 0.075f;    // half the width of the frame
+    constexpr float THICKNESS = 0.022f;    // half of it
+    const float     half      = size / 2.0f;
+    const Vec3f     center {0.0f, half, 0.0f};
+    MeshBuilder     builder;
+    builder.set_slot("Block");
+
+    const auto add_side = [&](const Vec3f& out, const Vec3f& right, const Vec3f& up) {
+        const float width = (half - 2.0f * THICKNESS) / BOARDS;
+        for (int i = 0; i < BOARDS; ++i) {
+            const float offset = width * static_cast<float>(2 * i + 1 - BOARDS);
+            add_board(builder, center + out * (half - 3.0f * THICKNESS) + up * offset, right * (half - 2.0f * THICKNESS), up * (width - 0.004f), out * THICKNESS);
+        }
+        const Vec3f plane  = center + out * (half - THICKNESS);
+        const float inside = half - 2.0f * BEAM;
+        for (const float side : {-1.0f, 1.0f}) {
+            add_board(builder, plane + up * (side * (half - BEAM)), right * half, up * BEAM, out * THICKNESS);
+            add_board(builder, plane + right * (side * (half - BEAM)), up * inside, right * BEAM, out * THICKNESS);
+        }
+        // Slightly thinner than the frame, its ends disappear in it
+        const Vec3f diagonal = (right + up).normalised();
+        add_board(builder, plane - out * 0.004f, diagonal * (inside * 1.414f + 0.02f), out.cross(diagonal) * BEAM, out * THICKNESS);
+    };
+    const Vec3f x {1.0f, 0.0f, 0.0f};
+    const Vec3f y {0.0f, 1.0f, 0.0f};
+    const Vec3f z {0.0f, 0.0f, 1.0f};
+    add_side(x, z * -1.0f, y);
+    add_side(x * -1.0f, z, y);
+    add_side(z, x, y);
+    add_side(z * -1.0f, x * -1.0f, y);
+    add_side(y, x, z);
+    add_side(y * -1.0f, x, z);
+    return builder.finish();
+}
 
 MeshGeometry create_log(float length, float radius, int seed) {
     const auto position = [&](float u, float v) {

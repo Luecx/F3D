@@ -3,6 +3,7 @@
 #include "../components/instances.h"
 #include "../lighting/reflection.h"
 #include "../math/bounding_box.h"
+#include "../particles/burning.h"
 #include "../resources/model_data.h"
 #include "../views/view.h"
 
@@ -22,6 +23,7 @@ struct RenderItem {
     bool                  double_sided {false};
     const Reflection*     reflection {nullptr};
     const ReflectionMap*  reflection_map {nullptr};    ///< What it mirrors, set by the RendererReflection.
+    const Burning*        burning {nullptr};
     const View*           view {nullptr};              ///< What its unlit parts show instead of their material.
     std::optional<Vec4f>  front;                       ///< A portal is invisible unless this plane times the position of the camera is positive.
 };

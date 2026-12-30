@@ -4,6 +4,7 @@
 #include "lighting.glsl"
 #include "pbr_material.glsl"
 #include "reflection.glsl"
+#include "burning.glsl"
 
 in vec3 v_world_position;
 in vec3 v_normal;
@@ -49,5 +50,6 @@ Surface evaluate_surface() {
     surface.transmission = clamp(evaluate(material.transmission, v_uv), 0.0, 1.0);
     surface.occlusion    = v_occlusion;
     surface.translucency = vec3(0.0);
+    burn(surface);
     return surface;
 }

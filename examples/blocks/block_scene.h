@@ -20,7 +20,7 @@ class BlockScene {
     ecs::EntityID create_camera(const Vec3f& position, const Vec3f& rotation);
 
     private:
-    enum class Paint { Metal, Orange, Teal, Charcoal, Stone, Silver, Gold };
+    enum class Paint { Metal, Orange, Teal, Charcoal, Stone, Wood, Silver, Gold };
 
     void                         create_light();
     void                         create_sea_surface();
@@ -40,11 +40,14 @@ class BlockScene {
     /// Glowing logs in a ring of stones with sparks, smoke and a flickering light, but without flames.
     void                         add_fireplace(const Vec3f& center);
 
+    /// A wooden crate that catches fire at a lower corner. The fire spreads until all of it burns.
+    void                         create_burning_crate();
+
     /// An engine on a stand that blows over the water.
     void                         create_engine();
 
     /// @param rotation Turns the direction of the particles.
-    void                         add_emitter(const ParticleSettings& settings, const Vec3f& position, const Vec3f& rotation = {0.0f, 0.0f, 0.0f});
+    ecs::EntityID                add_emitter(const ParticleSettings& settings, const Vec3f& position, const Vec3f& rotation = {0.0f, 0.0f, 0.0f});
 
     /// A camera and a large screen that shows its image. The camera sees the screen, too.
     void                         create_display();

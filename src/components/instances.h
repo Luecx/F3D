@@ -37,6 +37,11 @@ class Instances : public ecs::ComponentOf<Instances> {
     /// The instance or nullptr if it has been removed. Valid until the next change.
     const Instance* find(InstanceId id) const;
 
+    /// In no particular order. Valid until the next change.
+    const std::vector<Instance>& all() const {
+        return instances_;
+    }
+
     std::size_t     count() const {
         return instances_.size();
     }

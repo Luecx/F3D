@@ -203,7 +203,7 @@ void RendererMaster::render_scene(const CameraView& camera, RenderScene& scene, 
         const ProfilerScope scope(*profiler_, "Light shafts");
         renderer_light_shafts_->render(*main_fbo_);
     }
-    if (!scene.fires.empty()) {
+    if (!scene.flames.empty()) {
         const ProfilerScope scope(*profiler_, "Fire");
         renderer_fire_->render(scene, *main_fbo_);
     }
