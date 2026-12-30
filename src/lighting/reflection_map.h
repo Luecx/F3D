@@ -2,8 +2,6 @@
 
 #include "../gldata/fbo_data.h"
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 
 /**
@@ -17,21 +15,18 @@ class ReflectionMap {
 
     explicit ReflectionMap(int resolution);
 
-    /// What the renderer has drawn into a face, see set_content(). 0 is nothing.
-    std::uint64_t content(int face) const {
-        return content_[static_cast<std::size_t>(face)];
-    }
-
-    /// Remembers a number that describes the content, so that unchanged surroundings are not drawn again.
-    void set_content(int face, std::uint64_t content) {
-        content_[static_cast<std::size_t>(face)] = content;
-    }
-
     /// Whether all faces have been drawn.
-    bool     complete() const;
+    bool complete() const {
+        return drawn_faces_ >= FACE_COUNT;
+    }
 
-    /// The framebuffer that draws into a face.
-    FBOData& face(int face);
+    /// The face whose turn it is.
+    int next_face() const {
+        return static_cast<int>(drawn_faces_ % FACE_COUNT);
+    }
+
+    /// The framebuffer that draws into next_face(). Afterwards it is the turn of the following one.
+    FBOData&           select_next_face();
 
     /// Brings the mipmaps up to date after faces have changed.
     void               update_mipmaps();
@@ -44,6 +39,6 @@ class ReflectionMap {
     }
 
     private:
-    FBOData                               framebuffer_;
-    std::array<std::uint64_t, FACE_COUNT> content_ {};
+    FBOData       framebuffer_;
+    std::uint64_t drawn_faces_ {0};    ///< Since the beginning
 };

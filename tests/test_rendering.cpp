@@ -395,18 +395,56 @@ void mirrors_show_the_world_around_them() {
         CHECK(similar(look_through_mirror(mark(i), from, name + "_mark"), {255, 255, 255}, 12));
         CHECK(similar(look_through_mirror(axes[i] * (2.0f * SIZE) - mark(i), from, name + "_opposite"), wall, 12));
     }
-    CHECK(scene.renderer.statistics().reflection_draw_calls == 0);    // only the mirror itself has moved
 
-    // Changes arrive side by side, one per frame.
+    // Changes arrive at once, or side by side if fewer sides are drawn per frame.
     marks.clear();
+    CHECK(similar(look_through_mirror(mark(0), 4, "mirror_changed"), {255, 0, 0}, 12));
+    scene.ecs()[id].get<Reflection>()->faces_per_frame = 1;
+    marks.add(facing(mark(0) - axes[0] * 0.1f, -axes[0], 0.8f));
     int frames = 0;
     do {
-        look_through_mirror(mark(0), 4, "mirror_changed");
+        look_through_mirror(mark(0), 4, "mirror_changed_slowly");
         ++frames;
-        CHECK(scene.renderer.statistics().reflection_draw_calls <= 5);
-    } while (scene.renderer.statistics().reflection_draw_calls > 0 && frames < 20);
-    CHECK(frames == 7);
-    CHECK(similar(scene.pixel(0.0f, 0.0f), {255, 0, 0}, 12));
+        CHECK(scene.renderer.statistics().reflection_draw_calls <= 6);    // of the 7 in the scene
+    } while (!similar(scene.pixel(0.0f, 0.0f), {255, 255, 255}, 12) && frames < 20);
+    CHECK(frames <= 6);
+}
+
+/// The camera looks into a mirror, which shows a second one, which shows a wall that only the second one can show there.
+void mirrors_show_each_other() {
+    TestScene scene;
+    if (cube_maps_are_broken()) {
+        return;
+    }
+    const auto add_mirror = [&](const std::string& name, const Vec3f& position, const Vec3f& normal) {
+        auto metal = pbr(Vec3f {1.0f, 1.0f, 1.0f});
+        metal->set_metallic(FloatComponent(1.0f));
+        metal->set_roughness(FloatComponent(0.0f));
+        const auto id = scene.ecs().spawn(true);
+        scene.ecs()[id].assign<ModelComponent>(scene.resources().get_model(std::string(F3D_TEST_ASSET_DIRECTORY) + "/quad.obj",
+                                                                           {{"Surface", scene.resources().add_material(name, std::move(metal))}}));
+        scene.ecs()[id].assign<Instances>();
+        scene.ecs()[id].get<Instances>()->add(facing(position, normal, 1.0f));
+        scene.ecs()[id].assign<Reflection>(ReflectionSource::World);
+    };
+    add_mirror("first", Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 1.0f});
+    add_mirror("second", Vec3f {0.0f, 0.0f, 5.0f}, Vec3f {1.0f, 0.0f, -1.0f}.normalised());
+    const Mat4f wall  = facing(Vec3f {6.0f, 0.0f, 5.0f}, Vec3f {-1.0f, 0.0f, 0.0f}, 2.0f);
+    auto&       red   = scene.add_model(scene.quad(unlit(Vec3f {1.0f, 0.0f, 0.0f})));
+    auto&       green = scene.add_model(scene.quad(unlit(Vec3f {0.0f, 1.0f, 0.0f})));
+    red.add(wall);
+    scene.camera().set_look_at(Vec3f {0.0f, 0.0f, 3.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 1.0f, 0.0f});
+    scene.render("mirrors_first");
+    scene.render("mirrors_second");
+    CHECK(similar(scene.pixel(0.0f, 0.0f), {255, 0, 0}, 20));
+
+    // The first mirror still shows the last image of the second one.
+    red.clear();
+    green.add(wall);
+    scene.render("mirrors_changed_first");
+    CHECK(similar(scene.pixel(0.0f, 0.0f), {255, 0, 0}, 20));
+    scene.render("mirrors_changed_second");
+    CHECK(similar(scene.pixel(0.0f, 0.0f), {0, 255, 0}, 20));
 }
 
 /// Turns an entity into a quad that shows the image of a view. Returns its instances.
@@ -773,6 +811,7 @@ int main() {
     check_shadow<SpotLight>("shadow_spot");
     check_shadow<PointLight>("shadow_point");
     mirrors_show_the_world_around_them();
+    mirrors_show_each_other();
     sky_reflection_needs_no_scene();
     displays_show_what_their_camera_sees();
     display_sees_itself_one_frame_later();

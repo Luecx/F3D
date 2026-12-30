@@ -9,7 +9,6 @@
 #include "../sky/renderer_sky.h"
 #include "../water/renderer_water.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -17,8 +16,9 @@
 /**
  * @brief Draws the surroundings that entities with a Reflection mirror.
  *
- * An image is only drawn again if something in it has changed, and then at most one side per frame. New images are
- * completed at once. They show opaque parts, sky and water, but neither glass nor ambient occlusion.
+ * Images of the world are drawn again in every frame, see Reflection::faces_per_frame. New ones are completed at once.
+ * They show opaque parts, sky and water, but neither glass nor ambient occlusion. An entity in them mirrors its own
+ * image as it is at that moment, which is mostly the one of the last frame. The image of the sky only follows changes.
  */
 class RendererReflection {
     public:
@@ -39,23 +39,17 @@ class RendererReflection {
     }
 
     private:
-    /// An image and what belongs into it.
-    struct Target {
-        ReflectionMap* map {nullptr};
-        RenderScene    scene;
-        Vec3f          position {0.0f, 0.0f, 0.0f};
-        std::uint64_t  content {0};
-    };
+    void                           render_sky(const RenderScene& scene, const Environment& environment, const Vec3f& background, float time);
 
-    /// Everything that an item sees around itself.
-    Target        world_target(const RenderScene& scene, std::size_t item, std::uint64_t surroundings, float time);
-    void          render_face(const Target& target, int face, const Environment& environment, const Vec3f& background, float time);
+    /// Draws the next sides of an image.
+    /// @param scene Everything that is seen from the position.
+    void                           render_faces(ReflectionMap& map, int count, const RenderScene& scene, const Vec3f& position, const Environment& environment, const Vec3f& background, float time);
 
     RendererLit&                   renderer_lit_;
     RendererSky                    renderer_sky_;
     RendererWater                  renderer_water_;
     FrameData                      frame_data_;
     std::unique_ptr<ReflectionMap> sky_map_;    ///< Shared by all entities. Does not exist until one of them needs it.
-    std::size_t                    next_face_ {0};    ///< Counts through the sides of all images, so that each one gets its turn.
+    std::uint64_t                  sky_content_ {0};    ///< Describes what the image of the sky shows.
     int                            draw_calls_ {0};
 };

@@ -26,7 +26,7 @@ void BlockScene::create() {
     create_sea_surface();
     create_materials();
     create_shapes();
-    create_polished_body();
+    create_polished_bodies();
     create_display();
     create_portals();
 }
@@ -137,19 +137,22 @@ void BlockScene::create_shapes() {
     add_block(Paint::Metal, {16.0f, 3.0f, -14.0f}, {4.0f, 4.0f, 4.0f}, {14.0f, 25.0f, -10.0f});
 }
 
-void BlockScene::create_polished_body() {
+void BlockScene::create_polished_bodies() {
+    add_polished_body(Paint::Silver, {0.80f, 0.81f, 0.83f}, {1.0f, 5.5f, 1.2f}, {3.0f, 2.6f, 3.0f}, 25.0f);
+    add_polished_body(Paint::Gold, {0.94f, 0.70f, 0.32f}, {-2.9f, 5.3f, 0.4f}, {2.2f, 2.2f, 2.2f}, -20.0f);
+}
+
+void BlockScene::add_polished_body(Paint paint, const Vec3f& color, const Vec3f& position, const Vec3f& size, float yaw) {
     auto metal = std::make_unique<PbrMaterial>();
-    metal->set_base_color(ColorComponent(Vec3f {0.80f, 0.81f, 0.83f}));
+    metal->set_base_color(ColorComponent(color));
     metal->set_metallic(FloatComponent(1.0f));
     metal->set_roughness(FloatComponent(0.10f));
-    paints_[Paint::Polished] = renderer_.resources().add_material("polished", std::move(metal));
+    paints_[paint] = renderer_.resources().add_material("polished", std::move(metal));
 
-    const auto body = add_shape("Body", create_body({3.0f, 2.6f, 3.0f}), Paint::Polished);
-    place(body, {1.0f, 5.5f, 1.2f}, {0.0f, 25.0f, 0.0f});
+    const auto body = add_shape("Body", create_body(size), paint);
+    place(body, position, {0.0f, yaw, 0.0f});
     renderer_.ecs()[body].assign<Reflection>(ReflectionSource::World);
-    auto* reflection         = renderer_.ecs()[body].get<Reflection>();
-    reflection->resolution   = 512;
-    reflection->follows_time = true;
+    renderer_.ecs()[body].get<Reflection>()->resolution = 512;
 }
 
 void BlockScene::create_display() {

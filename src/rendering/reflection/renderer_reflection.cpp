@@ -10,14 +10,13 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
-#include <vector>
+#include <cstddef>
 
 namespace {
 
 constexpr int SKY_RESOLUTION = 128;    // it has no sharp edges
 
-/// Describes everything that is the same for all images: the lights and the environment.
+/// Describes the lights and the environment.
 std::uint64_t describe_light(const RenderScene& scene, const Environment& environment, const Vec3f& background) {
     std::uint64_t hash = add_to_hash(add_to_hash(EMPTY_HASH, GpuEnvironment(environment)), background);
     for (const DirectionalLight* light : scene.directional_lights) {
@@ -56,88 +55,64 @@ void RendererReflection::render(RenderScene& scene, const Environment& environme
     renderer_lit_.reset_draw_calls();
     renderer_water_.reset_draw_calls();
 
-    // The images show each other without their reflections of the world, otherwise they would never be finished.
+    render_sky(scene, environment, background, time);
+    // An image that does not exist yet is replaced by the sky.
     for (RenderItem& item : scene.items) {
-        item.reflection_map = item.reflection ? sky_map_.get() : nullptr;
+        item.reflection_map = nullptr;
+        if (item.reflection) {
+            const ReflectionMap* map = item.reflection->map();
+            item.reflection_map      = map && map->complete() ? map : sky_map_.get();
+        }
     }
 
-    const std::uint64_t light = describe_light(scene, environment, background);
-    std::vector<Target> targets(1);
-    targets[0].map                      = sky_map_.get();
-    targets[0].scene.directional_lights = scene.directional_lights;
-    targets[0].content                  = add_to_hash(light, describe_clouds(environment, time));
     for (std::size_t i = 0; i < scene.items.size(); ++i) {
-        if (scene.items[i].reflection && scene.items[i].reflection->map()) {
-            targets.push_back(world_target(scene, i, light, time));
+        RenderItem& item = scene.items[i];
+        if (!item.reflection || !item.reflection->map()) {
+            continue;
         }
-    }
-
-    for (const Target& target : targets) {
-        if (!target.map->complete()) {
-            for (int face = 0; face < ReflectionMap::FACE_COUNT; ++face) {
-                render_face(target, face, environment, background, time);
-            }
-            target.map->update_mipmaps();
-        }
-    }
-    const std::size_t face_count = targets.size() * ReflectionMap::FACE_COUNT;
-    for (std::size_t i = 0; i < face_count; ++i) {
-        const std::size_t index  = (next_face_ + i) % face_count;
-        const Target&     target = targets[index / ReflectionMap::FACE_COUNT];
-        const int         face   = static_cast<int>(index % ReflectionMap::FACE_COUNT);
-        if (target.map->content(face) != target.content) {
-            render_face(target, face, environment, background, time);
-            target.map->update_mipmaps();
-            next_face_ = index + 1;
-            break;
-        }
-    }
-
-    for (RenderItem& item : scene.items) {
-        if (item.reflection && item.reflection->map()) {
-            item.reflection_map = item.reflection->map();
-        }
+        ReflectionMap& map = *item.reflection->map();
+        // Without the item itself: an image cannot be read while it is drawn.
+        RenderScene    surroundings = scene;
+        surroundings.items.erase(surroundings.items.begin() + static_cast<std::ptrdiff_t>(i));
+        const Vec3f center = (item.bounds.min() + item.bounds.max()) * 0.5f;
+        const int   count  = map.complete() ? std::clamp(item.reflection->faces_per_frame, 1, ReflectionMap::FACE_COUNT) : ReflectionMap::FACE_COUNT;
+        render_faces(map, count, surroundings, center, environment, background, time);
+        item.reflection_map = &map;
     }
     draw_calls_ = renderer_lit_.draw_calls() + renderer_water_.draw_calls();
     renderer_lit_.reset_draw_calls();
 }
 
-RendererReflection::Target RendererReflection::world_target(const RenderScene& scene, std::size_t item, std::uint64_t surroundings, float time) {
-    const RenderItem& self = scene.items[item];
-    Target            target;
-    target.map      = self.reflection->map();
-    target.position = (self.bounds.min() + self.bounds.max()) * 0.5f;
-    target.scene    = scene;
-    target.scene.items.erase(target.scene.items.begin() + static_cast<std::ptrdiff_t>(item));
-
-    target.content = add_to_hash(add_to_hash(surroundings, target.position), scene.materials_revision);
-    for (const RenderItem& other : target.scene.items) {
-        target.content = add_to_hash(add_to_hash(target.content, other.model), other.instances_revision);
-        target.content = add_to_hash(add_to_hash(target.content, other.in_range), other.double_sided);
-        target.content = add_to_hash(target.content, other.reflection_map);
+void RendererReflection::render_sky(const RenderScene& scene, const Environment& environment, const Vec3f& background, float time) {
+    const std::uint64_t content = add_to_hash(describe_light(scene, environment, background), describe_clouds(environment, time));
+    if (sky_map_->complete() && sky_content_ == content) {
+        return;
     }
-    if (self.reflection->follows_time) {
-        target.content = add_to_hash(target.content, time);
-    }
-    return target;
+    RenderScene sky;
+    sky.directional_lights = scene.directional_lights;
+    render_faces(*sky_map_, ReflectionMap::FACE_COUNT, sky, Vec3f {0.0f, 0.0f, 0.0f}, environment, background, time);
+    sky_content_ = content;
 }
 
-void RendererReflection::render_face(const Target& target, int face, const Environment& environment, const Vec3f& background, float time) {
+void RendererReflection::render_faces(ReflectionMap& map, int count, const RenderScene& scene, const Vec3f& position, const Environment& environment, const Vec3f& background, float time) {
     constexpr float NEAR_PLANE = 0.05f;
     constexpr float FAR_PLANE  = 5000.0f;
 
-    CameraView      view;
-    view.view_projection = cube_map_views(target.position, NEAR_PLANE, FAR_PLANE)[static_cast<std::size_t>(face)];
-    view.position        = target.position;
-    frame_data_.upload(view, target.scene, environment, time, false, 0);
-    frame_data_.bind();
+    const auto      views = cube_map_views(position, NEAR_PLANE, FAR_PLANE);
+    for (int i = 0; i < count; ++i) {
+        CameraView view;
+        view.view_projection = views[static_cast<std::size_t>(map.next_face())];
+        view.position        = position;
+        frame_data_.upload(view, scene, environment, time, false, 0);
+        frame_data_.bind();
 
-    const Frustum frustum(view.view_projection);
-    FBOData&      framebuffer = target.map->face(face);
-    renderer_lit_.render(target.scene, frustum, background, false, framebuffer);
-    if (environment.sky_visible) {
-        renderer_sky_.render(framebuffer);
+        const Frustum frustum(view.view_projection);
+        FBOData&      framebuffer = map.select_next_face();
+        renderer_lit_.render(scene, frustum, background, false, framebuffer);
+        if (environment.sky_visible) {
+            renderer_sky_.render(framebuffer);
+        }
+        renderer_water_.render(scene, frustum, framebuffer);
     }
-    renderer_water_.render(target.scene, frustum, framebuffer);
-    target.map->set_content(face, target.content);
+    map.update_mipmaps();
 }

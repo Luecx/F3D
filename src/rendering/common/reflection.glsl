@@ -11,7 +11,11 @@ vec3 mirrored_light(vec3 direction, float roughness) {
 
     // Bumps and curves spread neighbouring pixels over a larger part of the image.
     float footprint = max(length(dFdx(direction)), length(dFdy(direction))) * 0.5 * size;
-    return textureLod(u_reflection, direction, max(max(rough_level, log2(max(footprint, 1e-4))), 0.0)).rgb;
+    vec3  light     = textureLod(u_reflection, direction, max(max(rough_level, log2(max(footprint, 1e-4))), 0.0)).rgb;
+
+    // Mirrors that see each other would keep a broken value forever.
+    const float LARGEST_LIGHT = 10000.0;
+    return any(isnan(light)) ? vec3(0.0) : min(light, vec3(LARGEST_LIGHT));
 }
 
 // Part of the light from all sides that a surface mirrors (fit by Brian Karis for GGX)

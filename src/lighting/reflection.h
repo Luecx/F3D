@@ -12,7 +12,8 @@
  * How strong and how sharp the image is follows from metallic and roughness of the material.
  *
  * The image of ReflectionSource::World is only exact for the center of the entity: that is the middle of the box around
- * all its instances, which share the image. Other entities with a Reflection show the sky in it. Glass is missing.
+ * all its instances, which share the image and do not see each other. Other entities with a Reflection show their last
+ * image in it, so mirrors that face each other gain a level with every frame. Glass is missing.
  */
 class Reflection : public ecs::ComponentOf<Reflection> {
     public:
@@ -22,9 +23,9 @@ class Reflection : public ecs::ComponentOf<Reflection> {
     ReflectionSource source;
     int              resolution {256};    ///< Of each of the six sides. Only for ReflectionSource::World.
 
-    /// Water and clouds always move. If this is on, the image follows them, which costs one side per frame. Otherwise
-    /// it only changes with the objects, lights and materials.
-    bool             follows_time {false};
+    /// How many of the six sides are drawn again in every frame. Fewer are cheaper, but the image lags behind and its
+    /// sides show different moments. Only for ReflectionSource::World.
+    int              faces_per_frame {6};
 
     /// Prepares the image for the next frame.
     void             update();

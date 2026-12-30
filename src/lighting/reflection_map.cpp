@@ -1,6 +1,5 @@
 #include "reflection_map.h"
 
-#include <algorithm>
 #include <memory>
 
 ReflectionMap::ReflectionMap(int resolution) {
@@ -11,12 +10,9 @@ ReflectionMap::ReflectionMap(int resolution) {
     framebuffer_.attach(GL_DEPTH_ATTACHMENT, std::make_shared<TextureData>(TextureSpecification::render_target(TextureType::TEX_2D, resolution, resolution, GL_DEPTH_COMPONENT32F)));
 }
 
-bool ReflectionMap::complete() const {
-    return std::none_of(content_.begin(), content_.end(), [](std::uint64_t content) { return content == 0; });
-}
-
-FBOData& ReflectionMap::face(int face) {
-    framebuffer_.select_cube_face(GL_COLOR_ATTACHMENT0, face);
+FBOData& ReflectionMap::select_next_face() {
+    framebuffer_.select_cube_face(GL_COLOR_ATTACHMENT0, next_face());
+    ++drawn_faces_;
     return framebuffer_;
 }
 

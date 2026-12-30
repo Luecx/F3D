@@ -19,15 +19,16 @@ class BlockScene {
     ecs::EntityID create_camera(const Vec3f& position, const Vec3f& rotation);
 
     private:
-    enum class Paint { Metal, Orange, Teal, Polished };
+    enum class Paint { Metal, Orange, Teal, Silver, Gold };
 
     void                         create_light();
     void                         create_sea_surface();
     void                         create_materials();
     void                         create_shapes();
 
-    /// A body of polished metal that mirrors everything around it.
-    void                         create_polished_body();
+    /// Two bodies of polished metal that mirror everything around them, also each other.
+    void                         create_polished_bodies();
+    void                         add_polished_body(Paint paint, const Vec3f& color, const Vec3f& position, const Vec3f& size, float yaw);
 
     /// A camera and a large screen that shows its image. The camera sees the screen, too.
     void                         create_display();
