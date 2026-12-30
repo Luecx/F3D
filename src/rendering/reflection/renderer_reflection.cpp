@@ -42,7 +42,8 @@ std::uint64_t describe_clouds(const Environment& environment, float time) {
 
 bool RendererReflection::init(const std::filesystem::path& shader_directory) {
     return renderer_sky_.init(shader_directory, true) && renderer_water_.init(shader_directory, true) && renderer_jet_flame_.init(shader_directory, true)
-           && renderer_fire_.init(shader_directory, true) && renderer_particles_.init(shader_directory, true);
+           && renderer_fire_.init(shader_directory, true) && renderer_particles_.init(shader_directory, true)
+           && renderer_hologram_.init(shader_directory) && renderer_shield_.init(shader_directory, true);
 }
 
 void RendererReflection::render(RenderScene& scene, const Environment& environment, const Vec3f& background, float time) {
@@ -55,6 +56,8 @@ void RendererReflection::render(RenderScene& scene, const Environment& environme
     }
     renderer_lit_.reset_draw_calls();
     renderer_water_.reset_draw_calls();
+    renderer_hologram_.reset_draw_calls();
+    renderer_shield_.reset_draw_calls();
 
     render_sky(scene, environment, background, time);
     // An image that does not exist yet is replaced by the sky.
@@ -80,7 +83,7 @@ void RendererReflection::render(RenderScene& scene, const Environment& environme
         render_faces(map, count, surroundings, center, environment, background, time);
         item.reflection_map = &map;
     }
-    draw_calls_ = renderer_lit_.draw_calls() + renderer_water_.draw_calls();
+    draw_calls_ = renderer_lit_.draw_calls() + renderer_water_.draw_calls() + renderer_hologram_.draw_calls() + renderer_shield_.draw_calls();
     renderer_lit_.reset_draw_calls();
 }
 
@@ -117,6 +120,8 @@ void RendererReflection::render_faces(ReflectionMap& map, int count, const Rende
         renderer_fire_.render(scene, framebuffer);
         renderer_jet_flame_.render(scene, framebuffer);
         renderer_particles_.render(scene, position, framebuffer);
+        renderer_hologram_.render(scene, frustum, framebuffer);
+        renderer_shield_.render(scene, frustum, framebuffer);
     }
     map.update_mipmaps();
 }

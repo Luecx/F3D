@@ -29,8 +29,8 @@ int main(int argument_count, char** arguments) {
     BlockScene scene(renderer);
     scene.create();
 
-    Vec3f position {-7.0f, 13.0f, 25.0f};
-    Vec3f rotation {-17.0f, -14.0f, 0.0f};
+    Vec3f position {-2.0f, 13.0f, 34.0f};
+    Vec3f rotation {-17.0f, -11.0f, 0.0f};
     if (screenshot && options.size() >= 7) {
         const auto number = [&](std::size_t index) { return std::strtof(options[index].c_str(), nullptr); };
         position          = Vec3f {number(2), number(3), number(4)};

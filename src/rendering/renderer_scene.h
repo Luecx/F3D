@@ -30,6 +30,9 @@ class RendererScene {
     /// @param shader The active shader. Shaders without uniforms for single models do not need it.
     void draw_group(const RenderScene& scene, const Frustum& frustum, ShaderGroup group, const SceneShader* shader = nullptr);
 
+    /// Whether draw_group() would draw anything.
+    static bool is_group_visible(const RenderScene& scene, const Frustum& frustum, ShaderGroup group);
+
     /// Draws all shadow casters without materials, except for foliage.
     void draw_solid_shadow_casters(const RenderScene& scene, const Frustum& frustum);
 
@@ -41,6 +44,7 @@ class RendererScene {
     }
 
     private:
+    static bool is_visible(const RenderItem& item, const Frustum& frustum, ShaderGroup group);
     static void prepare(const RenderItem& item);
     void        add(const DrawCount& count);
 

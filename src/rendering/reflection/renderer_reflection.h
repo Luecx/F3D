@@ -6,9 +6,11 @@
 #include "../../scene/environment.h"
 #include "../../scene/render_scene.h"
 #include "../fire/renderer_fire.h"
+#include "../hologram/renderer_hologram.h"
 #include "../jet_flame/renderer_jet_flame.h"
 #include "../lit/renderer_lit.h"
 #include "../particles/renderer_particles.h"
+#include "../shield/renderer_shield.h"
 #include "../sky/renderer_sky.h"
 #include "../water/renderer_water.h"
 
@@ -20,7 +22,7 @@
  * @brief Draws the surroundings that entities with a Reflection mirror.
  *
  * Images of the world are drawn again in every frame, see Reflection::faces_per_frame. New ones are completed at once.
- * They show opaque parts, sky, water, fire and particles, but neither glass nor ambient occlusion. An entity in them mirrors its own
+ * They show opaque parts, sky, water, fire, particles, holograms and shields, but neither glass nor ambient occlusion. An entity in them mirrors its own
  * image as it is at that moment, which is mostly the one of the last frame. The image of the sky only follows changes.
  */
 class RendererReflection {
@@ -31,7 +33,9 @@ class RendererReflection {
         , renderer_water_(profiler)
         , renderer_jet_flame_(profiler)
         , renderer_fire_(profiler)
-        , renderer_particles_(profiler) {}
+        , renderer_particles_(profiler)
+        , renderer_hologram_(profiler)
+        , renderer_shield_(profiler) {}
 
     bool init(const std::filesystem::path& shader_directory);
 
@@ -57,6 +61,8 @@ class RendererReflection {
     RendererJetFlame               renderer_jet_flame_;
     RendererFire                   renderer_fire_;
     RendererParticles              renderer_particles_;
+    RendererHologram               renderer_hologram_;
+    RendererShield                 renderer_shield_;
     FrameData                      frame_data_;
     std::unique_ptr<ReflectionMap> sky_map_;    ///< Shared by all entities. Does not exist until one of them needs it.
     std::uint64_t                  sky_content_ {0};    ///< Describes what the image of the sky shows.

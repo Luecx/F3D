@@ -21,12 +21,14 @@
 #include "depth/renderer_depth.h"
 #include "light_shafts/renderer_light_shafts.h"
 #include "fire/renderer_fire.h"
+#include "hologram/renderer_hologram.h"
 #include "jet_flame/renderer_jet_flame.h"
 #include "lit/renderer_lit.h"
 #include "particles/particle_simulation.h"
 #include "particles/renderer_particles.h"
 #include "reflection/renderer_reflection.h"
 #include "shadow/renderer_shadow.h"
+#include "shield/renderer_shield.h"
 #include "sky/renderer_sky.h"
 #include "text/renderer_text.h"
 #include "tonemapping/renderer_tonemapping.h"
@@ -168,6 +170,8 @@ class RendererMaster {
     std::unique_ptr<RendererFire>             renderer_fire_;
     std::unique_ptr<RendererParticles>        renderer_particles_;
     std::unique_ptr<RendererTransparent>      renderer_transparent_;
+    std::unique_ptr<RendererHologram>         renderer_hologram_;
+    std::unique_ptr<RendererShield>           renderer_shield_;
     std::unique_ptr<RendererTonemapping>      renderer_tonemapping_;
     std::unique_ptr<RendererTonemapping>      renderer_view_tonemapping_;    ///< Finishes the images of views.
     std::unique_ptr<RendererAntialiasing>     renderer_antialiasing_;

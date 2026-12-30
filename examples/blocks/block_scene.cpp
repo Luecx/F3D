@@ -13,18 +13,25 @@
 #include "lighting/reflection.h"
 #include "material/ocean_material.h"
 #include "material/pbr_material.h"
+#include "material/shield_material.h"
 #include "material/unlit_material.h"
+#include "material/hologram_material.h"
 #include "math/compose_transform.h"
 #include "math/transformation.h"
+#include "hologram_show_system.h"
 #include "particle_effects.h"
 #include "particles/burning.h"
 #include "particles/burning_system.h"
 #include "particles/fire.h"
 #include "particles/jet_flame.h"
 #include "particles/particle_emitter.h"
+#include "shield/shield_hit_system.h"
+#include "shield/shield_hits.h"
+#include "shield_target_system.h"
 #include "views/display.h"
 #include "views/portal.h"
 #include "views/view.h"
+#include "whole_car.h"
 
 #include <cmath>
 #include <memory>
@@ -42,6 +49,8 @@ void BlockScene::create() {
     create_campfires();
     create_burning_crate();
     create_engine();
+    create_shields();
+    create_hologram();
     create_display();
     create_portals();
 }
@@ -323,6 +332,95 @@ void BlockScene::create_engine() {
     ecs[light].get<PointLight>()->color     = Vec3f {0.55f, 0.65f, 1.0f};
     ecs[light].get<PointLight>()->intensity = 14.0f;
     ecs[light].get<PointLight>()->radius    = 6.0f;
+}
+
+void BlockScene::create_shields() {
+    auto& resources = renderer_.resources();
+    auto& ecs       = renderer_.ecs();
+    auto  glow      = std::make_unique<UnlitMaterial>();
+    glow->set_color(ColorComponent(Vec3f {6.0f, 1.6f, 0.3f}));
+    const auto bolts = ecs.spawn(true);
+    ecs[bolts].assign<ModelComponent>(resources.get_model(resources.add_mesh("Bolt", create_block({0.07f, 0.07f, 0.9f})), {{"Block", resources.add_material("Bolt", std::move(glow))}}), false);
+    ecs[bolts].assign<Instances>();
+    ecs.create_system<ShieldHitSystem>();
+
+    // Around a car: the same model again, slightly larger
+    add_block(Paint::Metal, {4.5f, 1.0f, 15.5f}, {5.0f, 1.0f, 5.0f});
+    const Vec3f car_position {7.0f, 2.0f, 18.0f};
+    const float car_yaw = 50.0f;
+    const auto  car     = ecs.spawn(true);
+    ecs[car].assign<ModelComponent>(resources.get_model(resources.add_mesh("Car", create_whole_car()), car_materials()));
+    ecs[car].assign<Instances>();
+    ecs[car].get<Instances>()->add(car_position, {0.0f, car_yaw, 0.0f});
+    auto tight = std::make_unique<ShieldMaterial>();
+    tight->set_offset(0.07f);
+    tight->set_cell_size(0.20f);
+    tight->set_line_width(0.02f);
+    add_shield(create_whole_car(), std::move(tight), bolts, car_position, car_yaw);
+
+    // A body of its own that a plate and a block cut
+    add_block(Paint::Metal, {11.0f, 1.0f, 14.5f}, {5.0f, 1.0f, 4.0f});
+    add_block(Paint::Orange, {14.2f, 3.0f, 15.6f}, {2.0f, 1.0f, 1.0f});
+    add_shield(create_arch({4.0f, 3.6f, 1.6f}, 1.0f), std::make_unique<ShieldMaterial>(), bolts, {11.5f, 1.5f, 15.3f}, 0.0f);
+}
+
+void BlockScene::add_shield(const MeshGeometry& shape, std::unique_ptr<ShieldMaterial> material, ecs::EntityID bolts, const Vec3f& position, float yaw) {
+    auto&      resources = renderer_.resources();
+    auto&      ecs       = renderer_.ecs();
+    const auto handle    = resources.add_material("Shield", std::move(material));
+    const auto shield    = ecs.spawn(true);
+    ecs[shield].assign<ModelComponent>(resources.get_model(resources.add_mesh("Shield", shape), everywhere(shape, handle)), false, true);
+    ecs[shield].assign<Instances>();
+    ecs[shield].get<Instances>()->add(position, {0.0f, yaw, 0.0f});
+    ecs[shield].assign<ShieldHits>();
+    ecs.create_system<ShieldTargetSystem>(shield, bolts, shape, position, yaw);
+}
+
+ModelData::Overrides BlockScene::car_materials() {
+    const auto add = [&](const std::string& name, const Vec3f& color, float roughness, float metallic) {
+        auto material = std::make_unique<PbrMaterial>();
+        material->set_base_color(ColorComponent(color));
+        material->set_roughness(FloatComponent(roughness));
+        material->set_metallic(FloatComponent(metallic));
+        return renderer_.resources().add_material(name, std::move(material));
+    };
+    return {{"Paint", add("Paint", {0.80f, 0.10f, 0.02f}, 0.22f, 0.15f)}, {"Stripe", add("Stripe", {0.06f, 0.07f, 0.09f}, 0.3f, 0.0f)},
+            {"Carbon", add("Carbon", {0.025f, 0.026f, 0.03f}, 0.45f, 0.2f)}, {"Glass", add("Glass", {0.015f, 0.02f, 0.03f}, 0.06f, 0.4f)},
+            {"Light", add("Light", {0.5f, 0.02f, 0.02f}, 0.4f, 0.0f)}, {"Rubber", add("Rubber", {0.018f, 0.018f, 0.02f}, 0.85f, 0.0f)},
+            {"Rim", add("Rim", {0.72f, 0.73f, 0.76f}, 0.25f, 0.9f)}};
+}
+
+ModelData::Overrides BlockScene::everywhere(const MeshGeometry& geometry, const ResourceHandle<MaterialData>& material) {
+    ModelData::Overrides materials;
+    for (const std::string& slot : geometry.slot_names) {
+        materials[slot] = material;
+    }
+    return materials;
+}
+
+void BlockScene::create_hologram() {
+    constexpr float SCALE = 0.7f;
+    add_block(Paint::Metal, {-3.5f, 1.0f, 15.5f}, {4.0f, 1.0f, 4.0f});
+    const Vec3f projector {-1.5f, 2.3f, 17.5f};
+    place(add_shape("Projector", create_nozzle(0.3f, 0.45f), Paint::Metal), projector, {-90.0f, 0.0f, 0.0f});
+
+    auto&      resources = renderer_.resources();
+    auto&      ecs       = renderer_.ecs();
+    const auto material  = resources.add_material("Hologram", std::make_unique<HologramMaterial>());
+    const auto shape     = create_whole_car();
+    const auto car       = ecs.spawn(true);
+    ecs[car].assign<ModelComponent>(resources.get_model(resources.add_mesh("Hologram", shape), everywhere(shape, material)), false);
+    ecs[car].assign<Instances>();
+    const Vec3f position = projector + Vec3f {0.0f, 0.45f, 0.0f};
+    ecs[car].get<Instances>()->add(position, {0.0f, 30.0f, 0.0f}, {SCALE, SCALE, SCALE});
+    ecs.create_system<HologramShowSystem>(car, position, SCALE);
+
+    const auto light = ecs.spawn(true);
+    ecs[light].assign<Transformation>(projector + Vec3f {0.0f, 0.25f, 0.0f});
+    ecs[light].assign<PointLight>();
+    ecs[light].get<PointLight>()->color     = Vec3f {0.10f, 0.72f, 1.0f};
+    ecs[light].get<PointLight>()->intensity = 5.0f;
+    ecs[light].get<PointLight>()->radius    = 4.0f;
 }
 
 ecs::EntityID BlockScene::add_emitter(const ParticleSettings& settings, const Vec3f& position, const Vec3f& rotation) {

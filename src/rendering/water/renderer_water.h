@@ -24,8 +24,6 @@ class RendererWater : public RendererScene {
     void render(const RenderScene& scene, const Frustum& frustum, FBOData& target);
 
     private:
-    static bool has_visible_water(const RenderScene& scene, const Frustum& frustum);
-
     void draw(const RenderScene& scene, const Frustum& frustum, ShaderGroup group, const WaterShader& shader, const FBOData& copy);
 
     WaterShader water_shader_;

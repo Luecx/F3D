@@ -2,14 +2,13 @@
 
 #include "../../gldata/gl_state.h"
 
-#include <algorithm>
-
 bool RendererWater::init(const std::filesystem::path& shader_directory, bool for_reflection) {
     return water_shader_.init(shader_directory, for_reflection) && ocean_shader_.init(shader_directory, for_reflection);
 }
 
 void RendererWater::render(const RenderScene& scene, const Frustum& frustum, FBOData& target) {
-    FBOData* copy = has_visible_water(scene, frustum) ? copies_.get(target.width(), target.height()) : nullptr;
+    const bool visible = is_group_visible(scene, frustum, ShaderGroup::Water) || is_group_visible(scene, frustum, ShaderGroup::Ocean);
+    FBOData*   copy    = visible ? copies_.get(target.width(), target.height()) : nullptr;
     if (!copy) {
         return;
     }
@@ -32,10 +31,4 @@ void RendererWater::draw(const RenderScene& scene, const Frustum& frustum, Shade
     shader.load_scene(*copy.attachment(GL_COLOR_ATTACHMENT0), *copy.attachment(GL_DEPTH_ATTACHMENT));
     draw_group(scene, frustum, group);
     shader.stop();
-}
-
-bool RendererWater::has_visible_water(const RenderScene& scene, const Frustum& frustum) {
-    return std::any_of(scene.items.begin(), scene.items.end(), [&frustum](const RenderItem& item) {
-        return item.in_range && (item.model->has_group(ShaderGroup::Water) || item.model->has_group(ShaderGroup::Ocean)) && frustum.intersects(item.bounds);
-    });
 }

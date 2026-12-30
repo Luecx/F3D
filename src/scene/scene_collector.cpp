@@ -41,6 +41,7 @@ RenderScene SceneCollector::collect(ecs::ECS& ecs, const Vec3f& viewer) {
             scene.flames.insert(scene.flames.end(), burning->flames().begin(), burning->flames().end());
             item.burning = burning;
         }
+        item.shield_hits = entity.get<ShieldHits>();
         if (const auto* display = entity.get<Display>(); display && display->view.id < ecs.entities.size()) {
             item.view = ecs[display->view].get<View>();
         }

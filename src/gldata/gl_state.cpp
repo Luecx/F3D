@@ -22,6 +22,11 @@ void GLState::set_depth_write(bool enabled) {
     glDepthMask(enabled ? GL_TRUE : GL_FALSE);
 }
 
+void GLState::set_color_write(bool enabled) {
+    const GLboolean mask = enabled ? GL_TRUE : GL_FALSE;
+    glColorMask(mask, mask, mask, mask);
+}
+
 void GLState::set_equal_depth_visible(bool visible) {
     glDepthFunc(visible ? GL_LEQUAL : GL_LESS);
 }

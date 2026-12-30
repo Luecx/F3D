@@ -3,7 +3,7 @@
 An object-oriented 3D engine in C++17 and OpenGL 4.6.
 
 - Resources (models, meshes, materials, textures) load in the background and are shared through handles
-- PBR, unlit, terrain, foliage, water and ocean materials, several of them in one draw call
+- PBR, unlit, terrain, foliage, water, ocean, shield and hologram materials, several of them in one draw call
 - An ECS describes the scene, everything is drawn instanced
 - Shadows for directional, spot and point lights, order-independent transparency, tonemapping
 - Sky with clouds, fog, light shafts, water with reflections and refraction, ambient occlusion, antialiasing
@@ -13,6 +13,8 @@ An object-oriented 3D engine in C++17 and OpenGL 4.6.
 - Fire, smoke and sparks made of particles that only exist on the GPU, see `ParticleEmitter`
 - Fires and jets of engines, drawn entirely by their shaders, see `Fire` and `JetFlame`
 - Objects of any shape that catch fire, char and burn, see `Burning`
+- Force fields that light up where something cuts or hits them, see `ShieldMaterial` and `ShieldHits`
+- Any model as a hologram that flickers, slips and builds up, see `HologramMaterial`
 - Text in the window with `RendererMaster::draw_text()`
 
 ## Build
@@ -24,7 +26,7 @@ GLFW is downloaded if it is not installed. Works with GCC on Linux and MinGW on 
 cmake -S . -B build
 cmake --build build -j
 ./build/F3D                                   # example, see src/main.cpp
-./build/examples/blocks/F3D_Blocks            # blocks above the sea with a display, portals, campfires, a burning crate and an engine, see examples/blocks
+./build/examples/blocks/F3D_Blocks            # blocks above the sea with a display, portals, campfires, a burning crate, an engine, a shield and a hologram, see examples/blocks
 ./build/examples/forest/F3D_Forest            # forest with a river, see examples/forest
 ./build/examples/race/F3D_Race                # racing game with one track, see examples/race
 ctest --test-dir build --output-on-failure

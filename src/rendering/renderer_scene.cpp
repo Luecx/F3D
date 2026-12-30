@@ -2,9 +2,15 @@
 
 #include "../gldata/gl_state.h"
 
+#include <algorithm>
+
+bool RendererScene::is_visible(const RenderItem& item, const Frustum& frustum, ShaderGroup group) {
+    return item.in_range && item.model->has_group(group) && frustum.intersects(item.bounds);
+}
+
 void RendererScene::draw_group(const RenderScene& scene, const Frustum& frustum, ShaderGroup group, const SceneShader* shader) {
     for (const RenderItem& item : scene.items) {
-        if (item.in_range && item.model->has_group(group) && frustum.intersects(item.bounds)) {
+        if (is_visible(item, frustum, group)) {
             prepare(item);
             if (shader) {
                 shader->load_item(item);
@@ -12,6 +18,10 @@ void RendererScene::draw_group(const RenderScene& scene, const Frustum& frustum,
             add(item.model->draw(group, item.instances->count()));
         }
     }
+}
+
+bool RendererScene::is_group_visible(const RenderScene& scene, const Frustum& frustum, ShaderGroup group) {
+    return std::any_of(scene.items.begin(), scene.items.end(), [&](const RenderItem& item) { return is_visible(item, frustum, group); });
 }
 
 void RendererScene::draw_solid_shadow_casters(const RenderScene& scene, const Frustum& frustum) {

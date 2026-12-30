@@ -16,6 +16,8 @@ ShaderGroup shader_group_of(const Material* material) {
         case MaterialType::Foliage: return ShaderGroup::Foliage;
         case MaterialType::Water: return ShaderGroup::Water;
         case MaterialType::Ocean: return ShaderGroup::Ocean;
+        case MaterialType::Shield: return ShaderGroup::Shield;
+        case MaterialType::Hologram: return ShaderGroup::Hologram;
     }
     return ShaderGroup::OpaquePbr;
 }

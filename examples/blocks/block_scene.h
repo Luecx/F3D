@@ -1,11 +1,13 @@
 #pragma once
 
+#include "material/shield_material.h"
 #include "math/mat.h"
 #include "particles/particle_settings.h"
 #include "rendering/renderer_master.h"
 
 #include <array>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -45,6 +47,18 @@ class BlockScene {
 
     /// An engine on a stand that blows over the water.
     void                         create_engine();
+
+    /// A shield that lies tightly around a car and one that is a body of its own. Bolts hit both all the time.
+    void                         create_shields();
+    void                         add_shield(const MeshGeometry& shape, std::unique_ptr<ShieldMaterial> material, ecs::EntityID bolts, const Vec3f& position, float yaw);
+
+    ModelData::Overrides         car_materials();
+
+    /// The same material for all slots.
+    static ModelData::Overrides  everywhere(const MeshGeometry& geometry, const ResourceHandle<MaterialData>& material);
+
+    /// A car as a hologram above a projector.
+    void                         create_hologram();
 
     /// @param rotation Turns the direction of the particles.
     ecs::EntityID                add_emitter(const ParticleSettings& settings, const Vec3f& position, const Vec3f& rotation = {0.0f, 0.0f, 0.0f});

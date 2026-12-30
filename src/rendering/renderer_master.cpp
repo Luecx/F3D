@@ -218,6 +218,19 @@ void RendererMaster::render_scene(const CameraView& camera, RenderScene& scene, 
         renderer_transparent_->render(scene, frustum, *transparent_fbo_);
         GLState::set_wireframe(false);
     }
+    // Holograms write depth that must not hide anything transparent. Shields bend everything else in the main image.
+    {
+        const ProfilerScope scope(*profiler_, "Holograms");
+        GLState::set_wireframe(passes.wireframe);
+        renderer_hologram_->render(scene, frustum, *main_fbo_);
+        GLState::set_wireframe(false);
+    }
+    {
+        const ProfilerScope scope(*profiler_, "Shields");
+        GLState::set_wireframe(passes.wireframe);
+        renderer_shield_->render(scene, frustum, *main_fbo_);
+        GLState::set_wireframe(false);
+    }
 }
 
 void RendererMaster::reset_draw_calls() {
@@ -225,10 +238,13 @@ void RendererMaster::reset_draw_calls() {
     renderer_lit_->reset_draw_calls();
     renderer_water_->reset_draw_calls();
     renderer_transparent_->reset_draw_calls();
+    renderer_hologram_->reset_draw_calls();
+    renderer_shield_->reset_draw_calls();
 }
 
 int RendererMaster::main_draw_calls() const {
-    return renderer_lit_->draw_calls() + renderer_water_->draw_calls() + renderer_transparent_->draw_calls();
+    return renderer_lit_->draw_calls() + renderer_water_->draw_calls() + renderer_transparent_->draw_calls() + renderer_hologram_->draw_calls()
+           + renderer_shield_->draw_calls();
 }
 
 void RendererMaster::create_fbos() {
@@ -292,6 +308,8 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
     renderer_fire_              = std::make_unique<RendererFire>(*profiler_);
     renderer_particles_         = std::make_unique<RendererParticles>(*profiler_);
     renderer_transparent_       = std::make_unique<RendererTransparent>(*profiler_);
+    renderer_hologram_          = std::make_unique<RendererHologram>(*profiler_);
+    renderer_shield_            = std::make_unique<RendererShield>(*profiler_);
     renderer_tonemapping_       = std::make_unique<RendererTonemapping>();
     renderer_view_tonemapping_  = std::make_unique<RendererTonemapping>();
     renderer_antialiasing_      = std::make_unique<RendererAntialiasing>();
@@ -300,6 +318,7 @@ bool RendererMaster::init_renderers(const std::filesystem::path& shader_director
            && renderer_lit_->init(shader_directory) && renderer_reflection_->init(shader_directory) && renderer_sky_->init(shader_directory)
            && renderer_water_->init(shader_directory) && renderer_light_shafts_->init(shader_directory) && particle_simulation_->init(shader_directory)
            && renderer_jet_flame_->init(shader_directory) && renderer_fire_->init(shader_directory) && renderer_particles_->init(shader_directory) && renderer_transparent_->init(shader_directory)
+           && renderer_hologram_->init(shader_directory) && renderer_shield_->init(shader_directory)
            && renderer_tonemapping_->init(shader_directory) && renderer_view_tonemapping_->init(shader_directory, true) && renderer_antialiasing_->init(shader_directory)
            && renderer_text_->init(shader_directory, std::filesystem::path(F3D_ASSET_DIRECTORY) / "fonts/dejavu_sans_mono.png");
 }

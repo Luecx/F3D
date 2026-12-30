@@ -11,6 +11,8 @@
 #include "material/pbr_material.h"
 #include "material/unlit_material.h"
 #include "math/transformation.h"
+#include "material/hologram_material.h"
+#include "material/shield_material.h"
 #include "particles/burning.h"
 #include "particles/burning_system.h"
 #include "particles/fire.h"
@@ -18,6 +20,7 @@
 #include "particles/particle_emitter.h"
 #include "rendering/renderer_master.h"
 #include "scene/camera_view.h"
+#include "shield/shield_hits.h"
 #include "test_window.h"
 #include "views/display.h"
 #include "views/portal.h"
@@ -876,6 +879,59 @@ void fire_spreads_over_a_burning_object() {
     CHECK(std::abs(burning->amount - 0.5f) < 1e-4f);
 }
 
+void holograms_build_up_from_below() {
+    TestScene scene;
+    auto      material = std::make_unique<HologramMaterial>();
+    material->set_flicker(0.0f);
+    material->set_glitch(0.0f);
+    auto&      holograms = scene.add_model(scene.quad(std::move(material)), false);
+    const auto id        = holograms.add(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {3.0f, 3.0f, 1.0f});
+    scene.render("hologram");
+    for (const float y : {-0.2f, 0.2f}) {
+        CHECK(scene.pixel(0.0f, y)[2] > 40 && scene.pixel(0.0f, y)[2] > scene.pixel(0.0f, y)[0]);
+    }
+    holograms.set_custom(id, Vec4f {0.5f, 0.0f, 0.0f, 0.0f});
+    scene.render("hologram_half");
+    CHECK(scene.brightness(0.0f, 0.2f) == 0);
+    CHECK(scene.brightness(0.0f, -0.2f) > 0);
+
+    holograms.set_custom(id, Vec4f {1.0f, 0.0f, 0.0f, 0.0f});
+    scene.render("hologram_missing");
+    CHECK(scene.brightness(0.0f, -0.2f) == 0);
+}
+
+void shields_show_cuts_and_hits() {
+    TestScene  scene;
+    const auto id = scene.ecs().spawn(true);
+    scene.ecs()[id].assign<ModelComponent>(scene.quad(std::make_unique<ShieldMaterial>()), false, true);
+    scene.ecs()[id].assign<Instances>();
+    scene.ecs()[id].get<Instances>()->add(Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {0.0f, 0.0f, 0.0f}, Vec3f {3.0f, 3.0f, 1.0f});
+    scene.ecs()[id].assign<ShieldHits>();
+    auto&       walls = scene.add_model(scene.quad(unlit(Vec3f {0.0f, 0.0f, 0.0f})));
+    const Vec3f no_rotation {0.0f, 0.0f, 0.0f};
+    const Vec3f size {8.0f, 8.0f, 1.0f};
+    const auto  wall = walls.add(Vec3f {0.0f, 0.0f, -3.0f}, no_rotation, size);
+    scene.render("shield");
+    const int calm = scene.brightness(0.1f, 0.05f);
+
+    walls.set_transform(wall, Vec3f {0.0f, 0.0f, -0.01f}, no_rotation, size);
+    scene.render("shield_cut");
+    CHECK(scene.brightness(0.1f, 0.05f) > calm + 200);
+
+    walls.set_transform(wall, Vec3f {0.0f, 0.0f, 1.0f}, no_rotation, size);
+    scene.render("shield_hidden");
+    CHECK(scene.brightness(0.1f, 0.05f) == 0);
+
+    walls.set_transform(wall, Vec3f {0.0f, 0.0f, -3.0f}, no_rotation, size);
+    scene.ecs()[id].get<ShieldHits>()->add(Vec3f {0.0f, 0.0f, 0.0f});
+    scene.render("shield_hit");
+    CHECK(scene.brightness(0.0f, 0.0f) > calm + 200);
+
+    scene.ecs()[id].get<ShieldHits>()->advance(ShieldHits::LIFETIME);
+    scene.render("shield_calm_again");
+    CHECK(scene.brightness(0.1f, 0.05f) == calm);
+}
+
 void walls_hide_particles_and_jets() {
     TestScene scene;
     scene.ecs()[scene.spawn_with(Transformation(Vec3f {0.0f, 0.0f, -2.0f}))].assign<ParticleEmitter>(still_particles());
@@ -963,6 +1019,8 @@ int main() {
     particles_move_with_their_speed();
     fire_burns_upwards();
     fire_spreads_over_a_burning_object();
+    holograms_build_up_from_below();
+    shields_show_cuts_and_hits();
     walls_hide_particles_and_jets();
     profile_lists_passes_and_shaders();
     return check::result();

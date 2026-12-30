@@ -6,6 +6,9 @@ class GLState {
     static void set_depth_test(bool enabled);
     static void set_depth_write(bool enabled);
 
+    /// Without it, only the depth is drawn.
+    static void set_color_write(bool enabled);
+
     /// Whether something at the same depth as the existing pixel is drawn, too. The sky lies at the largest depth.
     static void set_equal_depth_visible(bool visible);
 

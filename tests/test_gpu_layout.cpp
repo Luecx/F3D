@@ -5,15 +5,18 @@
 #include "gpu/gpu_foliage_material.h"
 #include "gpu/gpu_frame.h"
 #include "gpu/gpu_glyph.h"
+#include "gpu/gpu_hologram_material.h"
 #include "gpu/gpu_jet_flame.h"
 #include "gpu/gpu_ocean_material.h"
 #include "gpu/gpu_particle.h"
 #include "gpu/gpu_particle_settings.h"
 #include "gpu/gpu_pbr_material.h"
+#include "gpu/gpu_shield_material.h"
 #include "gpu/gpu_terrain_material.h"
 #include "gpu/gpu_unlit_material.h"
 #include "gpu/gpu_water_material.h"
 #include "rendering/fire/fire_shader.h"
+#include "rendering/hologram/hologram_shader.h"
 #include "rendering/jet_flame/jet_flame_shader.h"
 #include "rendering/lit/foliage_shader.h"
 #include "rendering/lit/lit_shader.h"
@@ -21,6 +24,7 @@
 #include "rendering/lit/unlit_shader.h"
 #include "rendering/particles/particle_shader.h"
 #include "rendering/particles/particle_simulation_shader.h"
+#include "rendering/shield/shield_shader.h"
 #include "rendering/text/text_shader.h"
 #include "rendering/water/ocean_shader.h"
 #include "rendering/water/water_shader.h"
@@ -165,6 +169,28 @@ void check_fires(const ShaderProgram& shader) {
     CHECK(query(shader, "fires[0].height", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuFire));
 }
 
+void check_shield_materials(const ShaderProgram& shader) {
+    const std::string material = "shield_materials[0].";
+    CHECK(offset(shader, material + "intensity") == offsetof(GpuShieldMaterial, intensity));
+    CHECK(offset(shader, material + "pattern") == offsetof(GpuShieldMaterial, pattern));
+    CHECK(offset(shader, material + "line_width") == offsetof(GpuShieldMaterial, line_width));
+    CHECK(offset(shader, material + "distortion") == offsetof(GpuShieldMaterial, distortion));
+    CHECK(offset(shader, material + "wave_speed") == offsetof(GpuShieldMaterial, wave_speed));
+    CHECK(offset(shader, material + "cell_size") == offsetof(GpuShieldMaterial, cell_size));
+    CHECK(offset(shader, material + "offset") == offsetof(GpuShieldMaterial, offset));
+    CHECK(query(shader, material + "intensity", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuShieldMaterial));
+}
+
+void check_hologram_materials(const ShaderProgram& shader) {
+    const std::string material = "hologram_materials[0].";
+    CHECK(offset(shader, material + "intensity") == offsetof(GpuHologramMaterial, intensity));
+    CHECK(offset(shader, material + "coverage") == offsetof(GpuHologramMaterial, coverage));
+    CHECK(offset(shader, material + "line_distance") == offsetof(GpuHologramMaterial, line_distance));
+    CHECK(offset(shader, material + "flicker") == offsetof(GpuHologramMaterial, flicker));
+    CHECK(offset(shader, material + "glitch") == offsetof(GpuHologramMaterial, glitch));
+    CHECK(query(shader, material + "intensity", GL_TOP_LEVEL_ARRAY_STRIDE) == sizeof(GpuHologramMaterial));
+}
+
 void check_frame(const ShaderProgram& shader) {
     CHECK(offset(shader, "Frame.view_projection") == offsetof(GpuFrame, view_projection));
     CHECK(offset(shader, "Frame.inverse_view_projection") == offsetof(GpuFrame, inverse_view_projection));
@@ -227,6 +253,8 @@ int main() {
     ParticleShader           particles;
     JetFlameShader           jet_flame;
     FireShader               fire;
+    ShieldShader             shield;
+    HologramShader           hologram;
     CHECK(lit.init(F3D_SHADER_DIRECTORY));
     CHECK(unlit.init(F3D_SHADER_DIRECTORY));
     CHECK(terrain.init(F3D_SHADER_DIRECTORY));
@@ -238,6 +266,8 @@ int main() {
     CHECK(particles.init(F3D_SHADER_DIRECTORY));
     CHECK(jet_flame.init(F3D_SHADER_DIRECTORY));
     CHECK(fire.init(F3D_SHADER_DIRECTORY));
+    CHECK(shield.init(F3D_SHADER_DIRECTORY));
+    CHECK(hologram.init(F3D_SHADER_DIRECTORY));
     check_instances(lit);
     check_pbr_materials(lit);
     check_unlit_materials(unlit);
@@ -251,6 +281,10 @@ int main() {
     check_particle_settings(particle_simulation, particles);
     check_jet_flames(jet_flame);
     check_fires(fire);
+    check_shield_materials(shield);
+    check_instances(shield);
+    check_hologram_materials(hologram);
+    check_instances(hologram);
     check_frame(lit);
 
     ShaderProgram broken;
